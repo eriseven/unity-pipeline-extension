@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "status": "pending",
+  "code": "FOLLOWUP_DIALOG",
+  "dispatched": true,
+  "verified": false,
+  "observed": {
+    "previousClosed": false,
+    "nextDialogId": "example"
+  },
+  "nextAction": "inspect"
+}

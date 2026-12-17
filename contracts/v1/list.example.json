@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "status": "ok",
+  "session": "s1",
+  "sampledAtUtc": "2026-12-17T10:00:00Z",
+  "windows": [
+    {
+      "windowId": "w1",
+      "type": "Upe.Tests.ProbeWindow",
+      "title": "UPE Probe",
+      "focused": true,
+      "docked": false,
+      "attached": true
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "status",
+    "code",
+    "dispatched",
+    "verified"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "status": {
+      "const": "error"
+    },
+    "code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dispatched": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "verified": {
+      "const": false
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "status",
+    "session",
+    "sampledAtUtc",
+    "windows"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "status": {
+      "const": "ok"
+    },
+    "session": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sampledAtUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "windows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "windowId",
+          "type",
+          "title",
+          "focused",
+          "docked",
+          "attached"
+        ],
+        "properties": {
+          "windowId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string"
+          },
+          "focused": {
+            "type": "boolean"
+          },
+          "docked": {
+            "type": "boolean"
+          },
+          "attached": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

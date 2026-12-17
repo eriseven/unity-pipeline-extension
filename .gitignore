@@ -2,6 +2,11 @@
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
+/Tools/UnityDialog/**/bin/
+/Tools/UnityDialog/**/obj/
+/Tools/UnityDialog/**/TestResults/
+/dist/
+/artifacts/
 /[Bb]uild/
 /[Bb]uilds/
 /[Ll]ogs/

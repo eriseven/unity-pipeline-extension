@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "status",
+    "code",
+    "dispatched",
+    "verified",
+    "observed",
+    "nextAction"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "status": {
+      "enum": [
+        "verified",
+        "pending"
+      ]
+    },
+    "code": {
+      "enum": [
+        "DIALOG_CLOSED",
+        "FOLLOWUP_DIALOG"
+      ]
+    },
+    "dispatched": {
+      "const": true
+    },
+    "verified": {
+      "type": "boolean"
+    },
+    "observed": {
+      "type": "object",
+      "required": [
+        "previousClosed",
+        "nextDialogId"
+      ],
+      "properties": {
+        "previousClosed": {
+          "type": "boolean"
+        },
+        "nextDialogId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "nextAction": {
+      "enum": [
+        "verify-business-state",
+        "inspect"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "status": {
+          "const": "verified"
+        },
+        "code": {
+          "const": "DIALOG_CLOSED"
+        },
+        "verified": {
+          "const": true
+        },
+        "nextAction": {
+          "const": "verify-business-state"
+        },
+        "observed": {
+          "properties": {
+            "previousClosed": {
+              "const": true
+            },
+            "nextDialogId": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "status": {
+          "const": "pending"
+        },
+        "code": {
+          "const": "FOLLOWUP_DIALOG"
+        },
+        "verified": {
+          "const": false
+        },
+        "nextAction": {
+          "const": "inspect"
+        },
+        "observed": {
+          "properties": {
+            "nextDialogId": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  ]
+}

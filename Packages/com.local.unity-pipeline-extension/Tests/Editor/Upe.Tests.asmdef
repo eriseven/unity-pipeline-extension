@@ -1,0 +1,26 @@
+{
+  "name": "Upe.Tests",
+  "includePlatforms": [
+    "Editor"
+  ],
+  "references": [
+    "Upe.Core",
+    "Upe.Commands",
+    "Unity.Pipeline.Attributes",
+    "Unity.Pipeline"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.unity.pipeline",
+      "expression": "1.1.0",
+      "define": "UPE_PIPELINE"
+    }
+  ],
+  "defineConstraints": [
+    "UPE_PIPELINE"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

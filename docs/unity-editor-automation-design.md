@@ -1,16 +1,16 @@
 # Unity Editor 窗口与弹窗自动化设计
 
-> **状态**　设计稿 v1 · 面向开发 Agent · 2026-12-17
+> **状态**　v1 · Windows A–C 已验收 · macOS D 未开始 · 2026-12-17
 >
 > **基线**　Unity 6000.6.9f1 · Unity CLI 1.3.0 · com.unity.pipeline 1.1.0
 >
-> **交付物**　一个仅在 Editor 加载的 UPM 包，一个可独立运行的跨平台 CLI。本文中的 `upe.*` 和 `unity-dialog` 均为拟开发接口。
+> **交付物**　仅在 Editor 加载的 UPM 包和独立运行的 Windows x64 CLI。安装与复验见 [使用说明](../README.md)，验收证据见 [验证记录](validation.md)。
 
-**开发入口**　首次开发从第 6 节 T0 开始。编写 Editor 命令看第 3 节，开发原生 CLI 看第 4 节。两端均遵循第 5 节的重试规则，按第 7 节验收。首个可交付切片只需验证两个同名窗口中，指定窗口的按钮触发一次，另一窗口保持不变。
+**开发入口**　首次开发从第 6 节 T0 开始。编写 Editor 命令看第 3 节，开发原生 CLI 看第 4 节。两端均遵循第 5 节的重试规则，按第 7 节验收。依次完成 A 同名窗口操作、B Windows 原生弹窗、C Windows 交付、D macOS 开发与验收。第 6 节定义交付门槛，未验证的环境见第 7.3 节。
 
 ## 1. 目标与边界
 
-让 Agent 在指定 Unity 实例中找到窗口、读取控件、执行一次操作并验证结果。首个端到端用例是打开测试插件，修改一个字段，执行按钮，按明确选择处理随后出现的保存提示，最后核对场景状态。
+让 Agent 在指定 Unity 实例中找到窗口、读取控件、执行一次操作并验证结果。阶段 B 的端到端用例是打开测试插件，修改一个字段，执行按钮，按明确选择处理随后出现的保存提示，最后核对场景状态。
 
 | 对象 | 检测与读取 | 操作路径 | 明确限制 |
 |---|---|---|---|
@@ -42,7 +42,7 @@ flowchart TB
     U --> E["受支持的 Editor 原生应答端点"]
     D --> G["实例校验与弹窗匹配"]
     G --> N["Windows · Win32 + UIA"]
-    G --> M["macOS · Accessibility"]
+    G -.-> M["阶段 D · macOS Accessibility"]
     N --> O["原生窗口及按钮"]
     M --> O
 ```
@@ -52,7 +52,7 @@ flowchart TB
 - **原生 CLI** 独立于 Pipeline 工作，适用于主线程被模态循环阻塞的情况。命令按需启动，执行后退出。无需在 Unity 中常驻额外线程。
 - **共享契约** 用 JSON Schema 和样例固定字段语义。Unity 与 .NET 10 分开编译，避免把桌面 UI 依赖带入 Unity 或 Player。
 
-### 2.1 拟建目录
+### 2.1 目录
 
 ```text
 Packages/com.local.unity-pipeline-extension/
@@ -65,7 +65,7 @@ Tools/UnityDialog/
   src/Core/                    目标解析、快照、结果与风险判断
   src/Cli/                     参数、JSON、子进程超时控制
   src/Windows/                 Win32 枚举、UIA、标准按钮备用路径
-  src/MacOS/                   AX、CoreFoundation、权限检查
+  src/MacOS/                   仅阶段 D 创建，含 AX、CoreFoundation 和权限检查
   tests/                       单元测试与平台原生测试宿主
 contracts/v1/                  JSON Schema、成功与失败样例
 docs/                          设计、支持矩阵、实机验证记录
@@ -108,7 +108,7 @@ flowchart TD
 
 ### 3.1 命令注册
 
-使用 `[CliGroupCommand]` 标记静态方法，参数使用 `[CliArg]`。固定分组和命令名称，防止重构改变协议。下例展示声明方式，`WindowCatalog` 由任务 E1 实现。
+使用 `[CliGroupCommand]` 标记静态方法，参数使用 `[CliArg]`。固定分组和命令名称，防止重构改变协议。下例展示声明方式，`WindowCatalog` 位于 Editor/Core。
 
 ```csharp
 using Unity.Pipeline.Commands;
@@ -127,7 +127,7 @@ static class WindowCommands
 
 每个命令只写一次结果快照，列表也保留会话标识与采样时间。诊断写 `cmd.Log`。查询标记为 `ReadOnly`，可能触发任意插件回调的操作按 `Destructive` 声明。禁止把传入的文本拼成 C# 脚本执行。
 
-### 3.2 拟新增命令
+### 3.2 Editor 命令
 
 以下均以 `unity --json command` 为前缀，在工程根目录执行。跨目录时显式传 `--project-path`。表中省略通用参数。
 
@@ -199,7 +199,7 @@ flowchart LR
 | ScrollView | 设置允许范围内的滚动偏移 | 下一次布局完成后再次查询 |
 | IMGUI | 优先适配插件 API。无适配器时，仅在确认窗口和坐标后用 `SendEvent` 发送按下、抬起 | 核对插件状态或可观察结果 |
 
-**按钮验证先于实现推广。** 在隔离测试程序集里使用 UI Test Framework 的 `simulate.Click` 建立参考行为。生产实现需单独验证现有面板上的事件分发。不要假设单发 `ClickEvent` 必然触发 `Button.clicked`。不可验证的控件返回 `UNSUPPORTED`。
+**按钮验证先于实现推广。** 以现有窗口上真实的 `Button.clicked` 回调为验收依据。已安装 UI Test Framework 时，可在隔离测试程序集里用 `simulate.Click` 对照。生产实现需单独验证现有面板上的事件分发。不要假设单发 `ClickEvent` 必然触发 `Button.clicked`。不可验证的控件返回 `UNSUPPORTED`。
 
 **IMGUI 坐标约定。** 增加 `upe.imgui snapshot --window-id`，返回 `frameId`、内容区点尺寸、原始图像像素尺寸和缩放信息。输入坐标以内容区左上角为原点，单位为 Unity GUI 点。换算时先去除裁剪偏移，再按各轴内容尺寸比例换算。拒绝旧布局、未知缩放、越界点及无法确认身份的截图。布局可变且无验证方法的插件只开放观察能力。
 
@@ -207,7 +207,7 @@ flowchart LR
 
 ### 4.1 进程模型
 
-采用 C#、.NET 10、System.CommandLine、System.Text.Json。以 `win-x64`、`osx-arm64`、`osx-x64` 分别发布。Windows UIA 依赖只进入 Windows 构建。先验证自包含目录发布，再评估单文件打包。macOS 固定签名身份并验证升级后的授权。
+采用 C#、.NET 10、System.CommandLine、System.Text.Json。先发布 `win-x64` 自包含目录，Windows UIA 依赖只进入 Windows 构建。第 4 节的 macOS 部分仅供阶段 D 实施，届时再创建 `osx-arm64` 和 `osx-x64` 发布目标。
 
 ```mermaid
 flowchart TB
@@ -219,7 +219,7 @@ flowchart TB
     U --> V{"支持 Invoke？"}
     V -->|是| A["InvokePattern.Invoke"]
     V -->|明确不支持| B["已验证标准按钮才用 BM_CLICK"]
-    Q -->|macOS| M["按 PID 获取 AX 应用"]
+    Q -->|阶段 D · macOS| M["按 PID 获取 AX 应用"]
     M --> N["遍历 AXWindow 与 AXSheet"]
     N --> X["检查 AXPress 并执行"]
     A --> F["重新枚举并核对结果"]
@@ -227,15 +227,13 @@ flowchart TB
     X --> F
 ```
 
-图中写入路径仅供 `answer` 使用。查询在读取控件后返回。平台层实现四个操作，核心层统一决定是否允许执行。
+图中写入路径仅供 `answer` 使用。查询在读取控件后返回。Windows 版由 `EditorProcess.Resolve` 检查身份和访问权限，`Controller` 使用 `Inspect` 采样和复查，只有 `Press` 可以写入。
 
 ```csharp
 public interface IDialogProvider
 {
-    AccessReport CheckAccess(TargetProcess target);
-    DialogSnapshot Inspect(TargetProcess target);
-    DispatchResult Press(ValidatedAction action);
-    Observation Observe(TargetProcess target, DialogRef prior);
+    Dialog[] Inspect(Target target);
+    void Press(ValidatedAction action);
 }
 ```
 
@@ -251,7 +249,7 @@ public interface IDialogProvider
 
 ### 4.3 平台实现要点
 
-| 步骤 | Windows | macOS |
+| 步骤 | Windows | macOS（最后阶段） |
 |---|---|---|
 | 定位 | `EnumWindows`、`GetWindowThreadProcessId`、owner 链和可见性 | `AXUIElementCreateApplication(pid)`，检查应用窗口及其附着的 Sheet |
 | 判断 | 结合对话框角色、宿主禁用状态、所有权、顶层阻塞关系。不可只判断 `#32770` | 结合 `AXRole`、`AXSubrole`、`AXModal` 与父子关系。单个属性缺失不代表没有弹窗 |
@@ -260,7 +258,7 @@ public interface IDialogProvider
 | 限制 | 工作进程使用 MTA。跨权限级别不可访问时报告拒绝。非活动窗口的 BM_CLICK 可能失败，不抢焦点 | 通过 `AXIsProcessTrustedWithOptions` 检查权限，设置 AX 消息时限。用 SafeHandle 管理 Create / Copy 返回的对象，借用引用不释放 |
 | 等待 | v1 每 250 ms 重新检查目标，后续可用 WinEvent 唤醒 | v1 同样轮询，后续可用 AXObserver 与 RunLoop 唤醒 |
 
-遇到 Windows UIA 调用阻塞、消息发送结果不明或 macOS `kAXErrorCannotComplete`，先观察弹窗状态。已经调用过的动作不得再换一种方式点击。权限不足时 `doctor` 给出系统设置路径，工具不请求提权、不替用户授权。
+遇到 Windows UIA 调用阻塞、消息发送结果不明或 macOS `kAXErrorCannotComplete`，先观察弹窗状态。已经调用过的动作不得再换一种方式点击。Windows 的 `doctor` 报告会话与后端，访问权限由目标查询验证。macOS 阶段的 `doctor` 需在权限不足时给出系统设置路径。工具不请求提权、不替用户授权。
 
 ### 4.4 命令与样例
 
@@ -328,10 +326,12 @@ stateDiagram-v2
   "code": "FOLLOWUP_DIALOG",
   "dispatched": true,
   "verified": false,
-  "observed": { "previousClosed": true, "nextDialogId": "d_842c" },
+  "observed": { "previousClosed": false, "nextDialogId": "d_842c" },
   "nextAction": "inspect"
 }
 ```
+
+`previousClosed=false` 表示尚未确认原窗口关闭。遇到后续对话框只返回其标识，不推断业务已完成。
 
 原生 CLI 的 stdout 输出一份 JSON，stderr 只写脱敏诊断。Pipeline 使用自身的 `ExitCode` 和结果封装，调用端适配后再判断业务状态。无结构化响应的超时按 `dispatched=unknown` 处理，不能当作未执行。
 
@@ -339,7 +339,7 @@ stateDiagram-v2
 |---|---|---|
 | 0 | 查询成功或已验证指定界面变化 | 核对业务完成条件。空列表只表示未检测到受支持弹窗 |
 | 2 | `INVALID_ARGUMENT` | 修正参数 |
-| 3 | `NOT_FOUND`、`STALE_TARGET`、`AMBIGUOUS_TARGET` | 重新读取并核对目标 |
+| 3 | `NOT_FOUND`、`STALE_TARGET`、`AMBIGUOUS_TARGET`、`BUSY`、`BUTTON_DISABLED`、`PRECHECK_FAILED` | 重新读取并核对目标 |
 | 4 | `ACCESS_DENIED`、`CONFIRMATION_REQUIRED` | 等待授权 |
 | 5 | `UNSUPPORTED`、`MANAGED_MODAL` | 专用适配器或人工 |
 | 6 | `UNKNOWN_OUTCOME`、`WAIT_TIMEOUT` | 区分写入结果未知与只读等待超时，前者禁止自动重试 |
@@ -380,49 +380,88 @@ sequenceDiagram
 
 ## 6. 开发任务与交付顺序
 
+**Windows 已完成 T0 至 RW，后续阶段为 D。** 下表定义各阶段的必做范围。第 2–4 节描述最终架构，不要求一次实现全部接口。沿实线顺序交付。只有上一阶段验收通过，才开始下一阶段。Windows 独立交付后，最后集中开发 macOS。
+
 ```mermaid
-flowchart LR
-    T0["T0 契约与测试夹具"] --> E1["E1 窗口目录"]
-    E1 --> E2["E2 控件树与选择器"]
-    E2 --> E3["E3 UI Toolkit 动作"]
-    E1 --> E4["E4 IMGUI 受限交互"]
-    T0 --> N1["N1 原生 CLI 与目标校验"]
-    N1 --> W1["W1 Windows 后端"]
-    N1 --> M1["M1 macOS 后端"]
-    E3 --> V1["V1 Windows 闭环"]
-    W1 --> V1
-    E3 --> V2["V2 macOS 闭环"]
-    M1 --> V2
-    V1 --> R["R 发布验收"]
-    V2 --> R
-    E4 --> R
+flowchart TD
+    A["A · T0 → E1 → E2 → E3<br/>同名窗口定向操作"] --> B["B · N1 → W0 → W1 → V1<br/>Windows 保存与重载"]
+    B --> C["C · E4 → E5 → RW<br/>Windows 完整验收与打包"]
+    C --> D["D · M1 → V2 → RM<br/>最后开发并验证 macOS"]
+    D --> R["完成跨平台交付"]
 ```
 
-**首个里程碑**　按 T0 → E1 → E2 → E3 和 T0 → N1 → W1 实现最短闭环，在 Windows 基线完成 V1。macOS 复用契约与测试用例，独立验证。E4 不阻塞首个里程碑。
+### 6.1 任务与验收门槛
 
-| 任务 | 交付范围 | 完成判据 |
+**A · 最小可用的 Editor 操作。** 在 Windows、6000.6.9f1 和 Pipeline 1.1.0 上运行。只实现 `list`、按 `#name` 查询、普通 TextField 的 `set` 与标准 Button 的 `click`。不需要原生 CLI、弹窗或截图。
+
+| 任务 | 开发范围 | 必须通过 |
 |---|---|---|
-| T0 | `contracts/v1`、测试窗口、隔离场景及清理逻辑 | 样例通过 Schema。窗口含同名按钮、禁用按钮、输入框、虚拟列表、IMGUI 区及可读取的点击计数器 |
-| E1 | UPM 元数据、asmdef、窗口命令 | 官方命令发现可见。两个同名窗口可按 ID 区分。域重载后旧 ID 被拒绝 |
-| E2 | 遍历、分页边界、选择器、脱敏 | 树可截断并按元素继续。多匹配不写。混合窗口保留 IMGUI 边界 |
-| E3 | 类型化动作、回读与事件验证 | 修改值触发预期回调。点击一次计数恰好加一。隐藏、禁用和复用行不误触 |
-| N1 | CLI 参数、目标解析、进程间互斥、快照与假后端 | 两个 Editor、PID 复用、过期令牌、并发应答、超时后不重放均有自动测试 |
-| W1 | Win32、UIA、标准按钮备用路径 | 原生测试宿主及真实 Unity 分别通过。Invoke 超时不会再发 BM_CLICK |
-| M1 | 权限诊断、AX 窗口与 Sheet、句柄释放 | 无权限可诊断。授权后独立弹窗与 Sheet 均可读。重复查询无持续资源增长 |
-| E4 | 窗口快照、局部坐标、事件分发 | 测试 1×/2× 缩放、调整窗口大小和切换标签，旧坐标被拒绝 |
-| V1 / V2 | 各平台集成测试、后续弹窗和主线程恢复 | 通过第 7 节场景并附真实记录。未通过的能力默认关闭 |
-| R | 三个发布目标、版本说明和能力矩阵 | 干净环境通过 doctor、查询、应答、结果验证。无桌面依赖进入 Player |
+| T0 | 建立 UPM 包、Editor 与测试程序集、四条命令的契约样例、测试窗口及创建和清理入口 | 包能编译，EditMode 测试实际运行。两个同名窗口可创建和清理。样例通过 Schema。无需 CLI 扩展即可验证夹具 |
+| E1 | 注册 `upe.window list`，分配会话和窗口 ID | 命令可发现。两窗口 ID 不同，枚举不创建新窗口，域重载后旧 ID 无效 |
+| E2 | 注册 `upe.ui query`，实现名称匹配、弱引用及到期校验 | 零匹配、单匹配、同名多匹配均正确。过期、跨窗口及失效元素不能写入 |
+| E3 | 实现 `set`、`click` 和回读。先用一个标准 Button 验证事件分发 | 第 7.1 节实测通过，含隐藏、禁用、重复名称和错误 ID 的拒绝用例。不得直接改计数器或调用夹具私有方法冒充点击 |
 
-### 6.1 Agent 工作约定
+**A 完成**　目标窗口的提交值为 `Probe`，点击计数从 0 变为 1。对照窗口计数仍为 0，输入与提交值均未变。拒绝用例无副作用。任一指标不满足，先定位 Editor 端问题。
 
-1. 认领一个任务 ID，先读依赖项、当前工程版本及工作区状态。不要因本机安装了其他 Editor 而升级工程。
-2. 先写失败用例与预期结果，再补实现。开发时不修改 `Library/PackageCache`，测试依赖仅进入测试程序集。嵌入包的测试按需配置 `Packages/manifest.json` 的 `testables`。
-3. 每个动作至少覆盖成功、目标失效、拒绝执行和结果未知四条路径。没有平台实机时只提交可证明的单元测试结果，平台项标记为未验证。
-4. 交付记录包含任务 ID、变更文件、环境版本、执行命令、实际结果、未覆盖项及清理状态。不提交本机路径、令牌、用户输入或未脱敏截图。
+**B · Windows 原生弹窗。** 沿用 A 的夹具。V1 在测试程序集增加临时场景、唯一 GUID、触发器及清理逻辑。先验证可观察性，再接入真实按钮。
 
-### 6.2 命令检查清单
+| 任务 | 开发范围 | 必须通过 |
+|---|---|---|
+| N1 | CLI 项目、契约、目标解析、互斥、一次性记录、超时与假后端 | 自动测试覆盖双实例、PID 复用、过期或重复令牌、并发应答和结果未知。每个操作最多分发一次 |
+| W0 | Win32 枚举、UIA 读取、`doctor/list/inspect/wait` | 原生测试宿主可定时自行关闭。能按 PID 读出正文及按钮，能区分无目标、权限不足和超时。全程不写 |
+| W1 | `answer`、执行前复核、UIA Invoke、标准按钮备用路径与结果复查 | 先在可自行关闭的宿主验证 D05–D07，故障注入覆盖 Invoke 超时后零次备用点击。测试普通按钮成功后再进入真实 Unity |
+| V1 | 在隔离 Unity 工程串联 A 与 W1，分别执行 D03、D01、D02 | 真实按钮完成应答，逐项回读业务状态。保存与重载分支分别使用新夹具。结束后主线程命令可返回，原场景与工作区保持原样 |
 
-以下命令在仓库根目录执行。第一组用于现有环境，后两组在对应模块实现后执行。示例使用 PowerShell，目标工程应已打开且 Pipeline 可连接。
+**B 完成**　至少一条记录贯穿字段修改、点击、原生保存提示、应答和场景回读。V1 的按钮回调先登记一次提交，再通过延迟调用单独触发保存提示，观察进程在点击前就绪。D01–D03 的全部分支有实测结果，手工点掉弹窗只算恢复现场。没有权限执行的分支记录为阻塞。
+
+**C · Windows 完整交付。** 在 A、B 已通过后补齐其余已设计能力，不新增窗口类型或平台。
+
+| 任务 | 开发范围 | 必须通过 |
+|---|---|---|
+| E4 | `window inspect/focus/close`、`ui tree/select/scroll`、Toggle、其余选择器、混合和虚拟列表夹具 | 按第 3 节验证截断、密码脱敏、选择器、绑定回读、行复用和关闭限制。旧行不会被误写 |
+| E5 | `imgui snapshot/click`，只覆盖已适配的测试窗口 | 1×、2× 缩放下命中同一测试按钮。布局或标签改变及坐标越界时拒绝操作 |
+| RW | 验收 UPM 和 `win-x64` 自包含目录产物，记录版本和命令 | 在干净的 Windows 基线环境重跑第 7.1 节和 D01–D08 的适用断言。确认 Player 不含 Editor 或桌面依赖，记录清理结果 |
+
+**C 完成即允许交付 Windows 版。** 留存通过验收的提交号、构建命令、产物校验值与测试记录。A–C 不建 macOS 项目、不编写 AX 绑定、不配置 Mac 构建、签名或测试任务。原生 Core 的公共接口不暴露 HWND、UIA 或 AX 类型。
+
+**D · macOS，最后执行。** 仅在 RW 通过后开始。缺少 Mac 环境时停在已交付的 Windows 版本，明确记录 D 尚未开始。
+
+| 任务 | 开发范围 | 必须通过 |
+|---|---|---|
+| M1 | 建立 macOS 项目，接入权限诊断、AXWindow、AXSheet、AXPress 与 CoreFoundation 资源释放 | 拒绝授权时可诊断。授权后能识别独立窗口和 Sheet。验证超时不重放，重复查询后自有原生引用归零 |
+| V2 | 分别在 arm64、x64 验证窗口、缩放和原生交互 | 各架构执行第 7.1 节及 D01–D08 的适用断言，覆盖 Sheet 与独立弹窗。记录实际系统和 Editor 版本 |
+| RM | 发布签名的 `osx-arm64`、`osx-x64` 产物，更新支持矩阵 | 两个目标均完成安装、权限及升级复验。公共代码有变更时重跑受影响的 Windows 用例 |
+
+**D 完成**　两种 Mac 产物分别附验证证据，再标记跨平台交付完成。交叉编译成功不能代替实机验收。
+
+### 6.2 Agent 收尾与阻塞处理
+
+```mermaid
+flowchart LR
+    T["选首个未通过任务"] --> P{"前置条件满足？"}
+    P -->|否| B["记录阻塞和恢复条件"]
+    P -->|是| I["实现并运行指定用例"]
+    I --> V{"断言通过且现场已恢复？"}
+    V -->|是| D["记录通过，进入下一个任务"]
+    V -->|否| F{"有新的可验证修复？"}
+    F -->|是| S["修复后用全新夹具复验"]
+    S --> I
+    F -->|否| B
+```
+
+1. **一次处理一个任务。** 读取第 7 节及上次记录，只实现本行要求。额外插件、通用 IMGUI 控件树、托管模态自动点击、单文件优化和额外版本认证放入后续清单，不加入当前验收。
+2. **限制等待。** 原生 `wait` 默认 30 秒，写入后最多只读观察 5 秒，每 250 ms 一次。超时返回第 5 节的对应结果。先查原作业及业务状态，未确认原动作结束前不得运行下一条写操作。
+3. **限制重复试验。** 同一失败只有在根因假设、修复或环境发生变化时才复验。两次修复后仍是同一失败，先缩减到最小复现，记录证据和下一项可验证假设。无新路径时标记阻塞，停止重复操作。真实弹窗无法解除时优先恢复现场。
+4. **判定完成。** 必做用例全部执行并通过，清理成功，才标记 `PASS`。断言不符记 `FAIL`，环境、权限、未知动作结果或清理未完成记 `BLOCKED`。零测试、跳过必做项或以假后端替代实测均不能通过。失败时仍可完成本阶段不依赖该结果的只读检查。
+5. **保存交接记录。** 从 T0 起维护 `docs/validation.md`，每项按下表追加。恢复前先核对工作区与环境。修复只重测受影响的断言和依赖任务。记录不含用户路径、输入内容、令牌或未脱敏截图。
+
+| 任务与版本 | 环境与命令 | 用例及预期 / 实际 | 状态与清理 | 证据或下一步 |
+|---|---|---|---|---|
+| 任务 ID、提交或工作区版本 | OS、架构、Unity、CLI、包版本、复现命令 | 列出用例、通过数、失败数与关键观测值 | PASS / FAIL / BLOCKED、现场状态 | 日志摘要、阻塞解除条件或下个任务 |
+
+### 6.3 命令检查清单
+
+以下命令在仓库根目录执行。第一组用于 Unity 环境，第二组用于 E1 及后续 Editor 任务，均需连接目标工程。第三组用于独立 CLI，构建与单元测试不依赖 Editor，真实查询需 W0 或 M1 已完成。
 
 ```powershell
 $project = (Get-Location).Path
@@ -446,7 +485,7 @@ dotnet run --project Tools/UnityDialog/src/Cli -- doctor --json
 dotnet run --project Tools/UnityDialog/src/Cli -- list --project-path "$project" --json
 ```
 
-测试时记录首次控制台会话及游标。仅在编译结束、`compilationFailed=false`、`consoleErrors=0` 且目标测试实际运行后标记通过。未发现测试和执行零项均不算通过。
+涉及 Editor 的测试记录首次控制台会话及游标。仅在编译结束、`compilationFailed=false`、`consoleErrors=0` 且目标测试实际运行后标记通过。未发现测试和执行零项均不算通过。
 
 ## 7. 验收场景
 
@@ -469,7 +508,11 @@ sequenceDiagram
     C-->>A: 验证计数增量等于一
 ```
 
-测试窗口类型固定为 `Upe.Tests.ProbeWindow`。测试夹具创建两个同名实例，仅聚焦目标窗口。输入框命名 `output-path`，按钮命名 `apply`，只读标签 `apply-count` 显示十进制计数，`applied-value` 显示最近一次提交值。首次运行时计数均为 0。下例仅适用于同步完成且未弹窗的夹具，任一写命令失败即停止。
+测试程序集提供 `upe.probe setup` 与 `upe.probe cleanup --run-id`，只在隔离测试环境启用。T0 先实现直接创建和清理，E1 接入命令并返回 `runId/targetId/controlId`。setup 创建两个同时挂载、同名的 `Upe.Tests.ProbeWindow`。用返回的 ID 区分目标与对照，焦点变化不影响选择。cleanup 仅关闭本轮夹具，并复查两个窗口均已消失。
+
+窗口包含普通输入框 `output-path`、按钮 `apply`、计数标签 `apply-count` 和提交值标签 `applied-value`。初始计数为 0，输入和提交值为空。每个窗口另设两个同名测试控件、一个禁用按钮和一个隐藏按钮。拒绝用例分别在新夹具运行，不允许触发回调。
+
+下例仅适用于同步完成、不会弹窗的阶段 A 正向用例。所有变量在同一 PowerShell 会话中使用。若写命令结果未知，保留 `$run`，按第 5 节只读核查。确认操作结束后再清理，不重跑 setup 覆盖现场。
 
 ```powershell
 function Invoke-UpeProbe {
@@ -484,24 +527,35 @@ function Get-UpeProbeElement($windowId, $selector) {
     if ($r.truncated -or $r.matches.Count -ne 1) { throw "控件不唯一或结果不完整" }
     return $r.matches[0]
 }
+$run = Invoke-UpeProbe upe.probe setup
+$wid = $run.targetId
+$other = $run.controlId
 $all = (Invoke-UpeProbe upe.window list).windows
 $pair = @($all | Where-Object { $_.type -eq 'Upe.Tests.ProbeWindow' })
-$target = @($pair | Where-Object { $_.focused })
-if ($pair.Count -ne 2 -or $target.Count -ne 1) { throw "检查测试夹具" }
-$wid = $target[0].windowId
-$other = ($pair | Where-Object { $_.windowId -ne $wid }).windowId
-foreach ($id in @($wid, $other)) {
-    if ((Get-UpeProbeElement $id '#apply-count').text -ne '0') { throw "夹具未重置" }
+if (!$run.runId -or !$wid -or !$other -or $wid -eq $other -or
+    $pair.Count -ne 2 -or $wid -notin $pair.windowId -or
+    $other -notin $pair.windowId -or $pair[0].title -ne $pair[1].title) {
+    throw "检查测试夹具"
 }
+function Assert-UpeInitialState($id) {
+    if ((Get-UpeProbeElement $id '#apply-count').text -ne '0' -or
+        (Get-UpeProbeElement $id '#output-path').value -ne '' -or
+        (Get-UpeProbeElement $id '#applied-value').text -ne '') {
+        throw "窗口未保持初始状态"
+    }
+}
+Assert-UpeInitialState $wid
+Assert-UpeInitialState $other
 $field = (Get-UpeProbeElement $wid '#output-path').elementId
 Invoke-UpeProbe upe.ui set --window-id $wid --element-id $field --value 'Probe'
 $button = (Get-UpeProbeElement $wid '#apply').elementId
 Invoke-UpeProbe upe.ui click --window-id $wid --element-id $button
 if ((Get-UpeProbeElement $wid '#apply-count').text -ne '1' -or
-    (Get-UpeProbeElement $wid '#applied-value').text -ne 'Probe' -or
-    (Get-UpeProbeElement $other '#apply-count').text -ne '0') {
+    (Get-UpeProbeElement $wid '#applied-value').text -ne 'Probe') {
     throw "提交结果不符合预期"
 }
+Assert-UpeInitialState $other
+Invoke-UpeProbe upe.probe cleanup --run-id $run.runId
 ```
 
 ### 7.2 原生弹窗与恢复
@@ -523,7 +577,7 @@ flowchart TD
     K --> L["按 GUID 清理并验证原始状态"]
 ```
 
-测试前先验证有人工退出或隔离宿主恢复路径。使用非阻塞调度触发弹窗，观察端从另一个进程运行。首次测试优先选择 Cancel 或 Ignore。涉及丢弃数据的分支仅使用已授权的可丢弃夹具。
+测试前先在隔离工程验证恢复路径。D04 应由测试窗口自身在超时后关闭，先验证其自关闭机制，再触发模态测试。使用非阻塞调度触发弹窗，观察端从另一个进程运行。首次测试优先选择 Cancel 或 Ignore。涉及丢弃数据的分支仅使用已授权的可丢弃夹具。
 
 | 编号 | 触发场景 | 必须验证 |
 |---|---|---|
@@ -538,13 +592,12 @@ flowchart TD
 
 ### 7.3 版本与平台矩阵
 
-| 环境 | 重点 | 现有证据 |
+| 环境 | 验收范围 | 现有证据 |
 |---|---|---|
-| Windows x64 · 6000.6.9f1 | E1–E4、W1、D01–D08 | 已实测官方弹窗检测缺口，尚未验证拟开发的原生应答 |
-| Windows x64 · 6000.7.0f1 | 对比模态事件、控件截图和独立应答 | 已核对程序集与官方包源码，需独立工程实测 |
-| macOS arm64 / x64 | M1、Sheet、权限、签名、缩放、D01–D08 | 两种架构均待实测 |
-| Unity 7.0 | 官方应答能力探测与重复提交防护 | 有官方说明，未实测 |
-| Unity 2021 / 2022 | 仅评估独立原生 CLI | 不承诺兼容 Pipeline 扩展，单独记录结果 |
+| Windows x64 · 6000.6.9f1 | A–C 唯一必测基线。D04 只验证遇到未知阻塞时不误写、有界返回和恢复。D01–D03 使用真实 Unity，D05–D07 允许用可控宿主构造故障，D08 用真实编译或域重载 | 已验证 0.1.0，见 [RW 验收记录](validation.md) |
+| macOS arm64、x64 · 6000.6.9f1 | 仅在阶段 D 验收。沿用相同用例划分，另测权限、Sheet、签名和升级 | 两种架构均待实测 |
+
+兼容性对照不阻塞上述基线。单独记录 6000.7 的模态事件与元素截图、Unity 7 的官方应答、2021 / 2022 的独立 CLI 适配结果。没有对应实测证据时不宣称支持。不得为补齐这些记录升级当前工程。
 
 **回滚与收尾**　仅清理路径及 GUID 均匹配本轮记录的测试资源。恢复原活动场景和标签，核对原文件哈希及未保存状态。阻塞未解除时保留现场并报告，不强关编辑器。卸载扩展时移除本次引入的包与测试配置，原生 CLI 可单独移除。
 

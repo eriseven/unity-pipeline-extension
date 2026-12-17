@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "status": "ok",
+  "session": "s1",
+  "sampledAtUtc": "2026-12-17T10:00:00Z",
+  "windowId": "w1",
+  "truncated": false,
+  "matches": [
+    {
+      "elementId": "e1",
+      "type": "TextField",
+      "name": "output-path",
+      "enabled": true,
+      "visible": true,
+      "actions": [
+        "set"
+      ]
+    }
+  ]
+}

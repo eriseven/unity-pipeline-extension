@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "status",
+    "windowId",
+    "elementId",
+    "dispatched",
+    "verified",
+    "value"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "status": {
+      "const": "verified"
+    },
+    "windowId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "elementId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dispatched": {
+      "const": true
+    },
+    "verified": {
+      "const": true
+    },
+    "value": {
+      "type": [
+        "string",
+        "boolean"
+      ]
+    }
+  }
+}
