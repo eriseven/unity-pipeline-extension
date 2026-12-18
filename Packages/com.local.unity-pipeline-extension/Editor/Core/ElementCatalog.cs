@@ -122,6 +122,16 @@ namespace Upe
             return result;
         }
 
+        private static object BindingIdentity(VisualElement e)
+        {
+#if UNITY_6000_0_OR_NEWER
+            return e.dataSource;
+#else
+            // Unity 2022.3 exposes the binding instance but no VisualElement.dataSource.
+            return (e as IBindable)?.binding;
+#endif
+        }
+
         private ElementInfo Describe(VisualElement e, string windowId, string selector, bool unique)
         {
             var key = "e_" + Guid.NewGuid().ToString("N");
@@ -133,13 +143,16 @@ namespace Upe
             if (allowed && e is DropdownField) actions.Add("select");
             if (allowed && e is ScrollView) actions.Add("scroll");
             if (unique || selector == null)
+            {
+                var source = BindingIdentity(e);
                 leases[key] = new Lease
                 {
                     Window = windowId, Selector = selector, Expires = clock() + 30,
                     Binding = (e as IBindable)?.bindingPath,
-                    Source = e.dataSource == null ? null : new WeakReference<object>(e.dataSource),
+                    Source = source == null ? null : new WeakReference<object>(source),
                     Path = Path(e).Select(x => new WeakReference<VisualElement>(x)).ToArray()
                 };
+            }
             var secret = Protected(e);
             return new ElementInfo
             {
@@ -170,9 +183,10 @@ namespace Upe
                 chain.Where((node, i) => !lease.Path[i].TryGetTarget(out var old) || node != old).Any())
                 throw new Rejection("STALE_ELEMENT");
             if (!write) return e;
+            var currentSource = BindingIdentity(e);
             if (lease.Selector == null || (e as IBindable)?.bindingPath != lease.Binding ||
-                (lease.Source == null ? e.dataSource != null :
-                 !lease.Source.TryGetTarget(out var source) || !ReferenceEquals(source, e.dataSource)))
+                (lease.Source == null ? currentSource != null :
+                 !lease.Source.TryGetTarget(out var source) || !ReferenceEquals(source, currentSource)))
                 throw new Rejection("STALE_ELEMENT");
             var matches = Selector.Find(root, lease.Selector);
             if (matches.Count != 1 || matches[0] != e) throw new Rejection("STALE_ELEMENT");

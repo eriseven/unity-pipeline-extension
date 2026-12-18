@@ -4,10 +4,12 @@ Windows 开发基线为 Unity 6000.6.9f1、Unity CLI 1.3.0、com.unity.pipeline 
 
 | 交付物 | 用途 | 运行条件 |
 |---|---|---|
-| `com.local.unity-pipeline-extension-0.1.0.tgz` | 枚举 EditorWindow，操作 UI Toolkit 和显式适配的 IMGUI 窗口 | 安装 Pipeline 的交互式 Editor，主线程可用 |
+| `com.local.unity-pipeline-extension-0.1.1.tgz` | 枚举 EditorWindow，操作 UI Toolkit 和显式适配的 IMGUI 窗口 | 安装 Pipeline 的交互式 Editor，主线程可用 |
 | `unity-dialog-win-x64.zip` | 枚举与应答同一用户会话中的标准原生消息框 | Windows x64，完整解压目录，独立进程，无需安装 .NET 运行时 |
 
 ## 在自己的工程中使用
+
+扩展包从 0.1.1 起支持 Unity 2022.3。Unity 2022.3 请使用 [Pipeline 1.1.0 移植版](https://github.com/eriseven/unity-pipeline-backport)，Unity 6 请使用官方 Pipeline 1.1.0 或更高版本。两者包名相同，每个工程只安装一个来源。仓库根目录的开发工程仍使用 Unity 6000.6.9f1。
 
 1. 先安装兼容的 `com.unity.pipeline`。在 Package Manager 中选择从本地 tarball 安装，将上述 tgz 加到工程。开发仓库已内嵌同名包，不用重复添加。
 2. 解压 CLI 并将包含 `unity-dialog.exe` 的目录加入本次终端的 PATH，或直接按完整路径执行。无需在 Editor 中启动服务。
@@ -67,7 +69,7 @@ dotnet build Tools/UnityDialog/UnityDialog.slnx -m:1
 dotnet test Tools/UnityDialog/tests/Tests.csproj --no-build
 ./Tools/Test-UpeHost.ps1
 ./Tools/Publish-Upe.ps1 -BuildName local
-$lab = ./Tools/New-UpeLab.ps1 -Name UpeLabLocal -Archive ./dist/local/com.local.unity-pipeline-extension-0.1.0.tgz
+$lab = ./Tools/New-UpeLab.ps1 -Name UpeLabLocal -Archive ./dist/local/com.local.unity-pipeline-extension-0.1.1.tgz
 $exe = './dist/local/unity-dialog/unity-dialog.exe'
 unity --non-interactive open $lab --editor-version 6000.6.9f1 --architecture x86_64 --until-ready --timeout 600
 unity --json command console status --project-path $lab

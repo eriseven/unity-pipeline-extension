@@ -1,5 +1,18 @@
 # UPE 开发验证记录
 
+## 0.1.1 · Unity 2022.3 与 Unity 6 兼容性
+
+2026-12-18 在 Windows 上使用 Unity CLI 1.4.0，在两个独立工程中安装同一份 `com.local.unity-pipeline-extension-0.1.1.tgz`。两个工程均通过 `Tools/Test-UpeEditor.ps1` 和 `Tools/Test-UpeExtended.ps1`，控制台均为 0 错误。
+
+| Editor | Pipeline 1.1.0 | Upe.Tests | 绑定变化检查 |
+|---|---|---|---|
+| 2022.3.62f3 | Unity 2022.3 移植版 | 13/13 | 替换 `IBindable.binding` 后旧 ID 失效，重新查询后可写入 |
+| 6000.6.9f1 | 官方版 | 13/13 | 替换 `VisualElement.dataSource` 后旧 ID 失效，重新查询后可写入 |
+
+2022.3 通过绑定对象和路径判断变化。如果绑定对象与路径都不变，扩展无法据此识别底层数据源替换。本次未复测独立的 Windows 对话框工具和 Player 构建。
+
+## 0.1.0 · 原始验收
+
 **0.1.0 · 2026-12-17 · A、B、C 通过，D 未开始。** 验收源码提交 `8067d42819ec1b1c1eddfd7307a2892ac63da5e9`。
 
 基线为 Windows x64、Unity 6000.6.9f1 x86_64、Unity CLI 1.3.0、Pipeline 1.1.0、.NET SDK 10.0.405。场景测试使用独立工程，原生测试使用该工程或限时宿主。各阶段的测试数为当时执行数，最终结果见 RW。

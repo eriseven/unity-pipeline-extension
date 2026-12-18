@@ -55,6 +55,37 @@ namespace Upe.Tests
             Assert.AreEqual(0, pair.Control.Count);
         }
 
+#if !UNITY_6000_0_OR_NEWER
+        private sealed class TestBinding : IBinding
+        {
+            public void PreUpdate() { }
+            public void Update() { }
+            public void Release() { }
+        }
+#endif
+
+        private void ReplaceBinding()
+        {
+#if UNITY_6000_0_OR_NEWER
+            pair.Target.Input.dataSource = new object();
+#else
+            pair.Target.Input.binding = new TestBinding();
+#endif
+        }
+
+        [Test]
+        public void RebindingInvalidatesOldIdButAllowsFreshQuery()
+        {
+            ReplaceBinding();
+            var stale = Find("output-path");
+            ReplaceBinding();
+            var error = Assert.Throws<Rejection>(() => catalog.Set(window, stale, "stale"));
+            Assert.AreEqual("STALE_ELEMENT", error.Message);
+            Assert.AreEqual(0, pair.Target.Changes);
+            catalog.Set(window, Find("output-path"), "fresh");
+            Assert.AreEqual("fresh", pair.Target.Input.value);
+        }
+
         [Test]
         public void ActualButtonReceivesOneSubmit()
         {
