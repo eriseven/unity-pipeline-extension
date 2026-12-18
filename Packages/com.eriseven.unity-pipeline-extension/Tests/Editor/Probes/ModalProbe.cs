@@ -54,7 +54,7 @@ namespace Upe.Tests
     {
         [CliGroupCommand("upe.probe", "Open a timed window in a test lab.", Effect = CommandEffect.Additive)]
         internal static ExitCode Timed(CommandContext cmd,
-            [CliArg("modal", "Show a modal window")] bool modal = false) => WindowCommands.Run(cmd, () =>
+            [CliArg("modal", "Show a modal window")] bool modal = false) => CommandRunner.Run(cmd, () =>
         {
             RequireLab();
             ModalProbe.Schedule(modal);
@@ -62,7 +62,7 @@ namespace Upe.Tests
         });
 
         [CliGroupCommand("upe.probe", "Confirm that the timed window closed.", Effect = CommandEffect.ReadOnly)]
-        internal static ExitCode TimedStatus(CommandContext cmd) => WindowCommands.Run(cmd, () =>
+        internal static ExitCode TimedStatus(CommandContext cmd) => CommandRunner.Run(cmd, () =>
         {
             RequireLab();
             return new { status = "ok", running = ModalProbe.Running, closed = ModalProbe.Closed };
@@ -70,7 +70,7 @@ namespace Upe.Tests
 
         [CliGroupCommand("upe.probe", "Show an adapted IMGUI test window.", Effect = CommandEffect.Additive)]
         internal static ExitCode Gui(CommandContext cmd,
-            [CliArg("zoom", "GUI scale")] float zoom = 1) => WindowCommands.Run(cmd, () =>
+            [CliArg("zoom", "GUI scale")] float zoom = 1) => CommandRunner.Run(cmd, () =>
         {
             RequireLab();
             if (zoom != 1 && zoom != 2) throw new Rejection("INVALID_SCALE");

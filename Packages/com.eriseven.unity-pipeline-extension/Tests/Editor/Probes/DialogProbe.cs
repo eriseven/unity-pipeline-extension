@@ -122,7 +122,7 @@ namespace Upe.Tests
         internal static ExitCode Arm(CommandContext cmd,
             [CliArg("run-id", "Run ID", Required = true)] string runId,
             [CliArg("kind", "question, save or reload", Required = true)] string kind)
-            => WindowCommands.Run(cmd, () =>
+            => CommandRunner.Run(cmd, () =>
             {
                 if (dialog != null) throw new Rejection("PROBE_BUSY");
                 dialog = new DialogProbe(Get(runId), kind);
@@ -132,7 +132,7 @@ namespace Upe.Tests
         [CliGroupCommand("upe.probe", "Read the result of a disposable scene prompt.", Effect = CommandEffect.ReadOnly)]
         internal static ExitCode Report(CommandContext cmd,
             [CliArg("run-id", "Run ID", Required = true)] string runId)
-            => WindowCommands.Run(cmd, () =>
+            => CommandRunner.Run(cmd, () =>
             {
                 Get(runId);
                 return dialog?.Report() ?? throw new Rejection("NOT_ARMED");

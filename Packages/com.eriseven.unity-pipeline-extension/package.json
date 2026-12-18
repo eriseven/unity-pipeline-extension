@@ -1,0 +1,53 @@
+{
+  "name": "com.eriseven.unity-pipeline-extension",
+  "displayName": "Unity Pipeline Extension",
+  "version": "0.2.0",
+  "unity": "2022.3",
+  "description": "Inspect Editor windows, query UI Toolkit controls and operate adapted IMGUI windows from Unity CLI. Commands require com.unity.pipeline 1.1.0 or later. Use the Pipeline backport on Unity 2022.3.",
+  "author": {
+    "name": "eriseven"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/eriseven/unity-pipeline-extension.git",
+    "directory": "Packages/com.eriseven.unity-pipeline-extension"
+  },
+  "homepage": "https://github.com/eriseven/unity-pipeline-extension",
+  "bugs": {
+    "url": "https://github.com/eriseven/unity-pipeline-extension/issues"
+  },
+  "documentationUrl": "https://github.com/eriseven/unity-pipeline-extension/blob/main/Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md",
+  "changelogUrl": "https://github.com/eriseven/unity-pipeline-extension/blob/main/Packages/com.eriseven.unity-pipeline-extension/CHANGELOG.md",
+  "licensesUrl": "https://github.com/eriseven/unity-pipeline-extension/blob/main/Packages/com.eriseven.unity-pipeline-extension/LICENSE.md",
+  "keywords": [
+    "editor",
+    "automation",
+    "unity-cli",
+    "pipeline",
+    "ui-toolkit",
+    "imgui"
+  ],
+  "samples": [
+    {
+      "displayName": "Greeting Window",
+      "description": "Run a UI Toolkit query, change a name, click a button and read the result without editing project assets.",
+      "path": "Samples~/GreetingWindow"
+    }
+  ],
+  "files": [
+    "package.json.meta",
+    "Editor",
+    "Editor.meta",
+    "Tests",
+    "Tests.meta",
+    "Samples~",
+    "Documentation~",
+    "README*.md",
+    "README*.md.meta",
+    "CHANGELOG.md",
+    "CHANGELOG.md.meta",
+    "LICENSE.md",
+    "LICENSE.md.meta"
+  ]
+}

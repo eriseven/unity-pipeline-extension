@@ -1,7 +1,0 @@
-{
-  "name": "com.local.unity-pipeline-extension",
-  "displayName": "Unity Pipeline Extension",
-  "version": "0.1.1",
-  "unity": "2022.3",
-  "description": "Editor-only commands for inspecting and operating Unity windows. Requires Unity Pipeline 1.1.0 or later for CLI support."
-}

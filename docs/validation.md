@@ -1,5 +1,23 @@
 # UPE 开发验证记录
 
+## 0.2.0 · UPM 改名与安装验证
+
+2026-12-18 在 Windows 使用 Unity CLI 1.4.0 和同一份 `com.eriseven.unity-pipeline-extension-0.2.0.tgz`。当前构建及复验步骤见[维护指南](maintaining.md)，下文旧版本记录保留当时的包名、命令和哈希。
+
+| 验证项 | 结果 |
+|---|---|
+| 开发工程 | Unity 6000.6.9f1 批处理导入退出码 0。28 个既有 GUID 全部保留，新增 5 个 |
+| 发布内容 | 63 个文件，33 个唯一 GUID。源目录与 tarball 文件清单一致，7 个 JSON 契约样例通过 |
+| Unity 2022.3.62f3 + 移植版 Pipeline 1.1.0 | 13/13 EditMode 测试、两组 CLI 联调通过，控制台 0 错误 |
+| Unity 6000.6.9f1 + 官方 Pipeline 1.1.0 | 13/13 EditMode 测试、两组 CLI 联调通过，控制台 0 错误 |
+| Greeting Window | 两个工程均通过 Package Manager API 导入样例，打开菜单、查询、输入、点击、回读 `Hello, Ada!`、关闭均成功 |
+
+仅打包 UPM 和同时构建 Windows 工具时，生成的 `.tgz` 的 SHA-256 均为 `6B91833D75ABADB443AEF1B040A2994652F8016C63D4858FD14D1086963F0C4C`。Windows 工具的 `doctor` 返回 `ok`。测试工程创建脚本拒绝旧 ID 的压缩包，构建脚本拒绝覆盖已有目录。
+
+上述验证覆盖本地压缩包与嵌入式开发工程，未复测独立的 Windows 消息框交互和 Player 构建。
+
+补充 [GitHub 仓库](https://github.com/eriseven/unity-pipeline-extension) 地址后，包内两份 README 和 `package.json` 已更新。重新打包的 `.tgz` 通过文件清单与 GUID 检查，SHA-256 为 `0E19E0F12A928870935B1413AD5C6E2D82C3420DF8EB657EE59A3079CEB9097C`。上述编辑器回归结果对应补充地址前的压缩包。
+
 ## 0.1.1 · Unity 2022.3 与 Unity 6 兼容性
 
 2026-12-18 在 Windows 上使用 Unity CLI 1.4.0，在两个独立工程中安装同一份 `com.local.unity-pipeline-extension-0.1.1.tgz`。两个工程均通过 `Tools/Test-UpeEditor.ps1` 和 `Tools/Test-UpeExtended.ps1`，控制台均为 0 错误。
@@ -50,7 +68,7 @@ D05–D07 的宿主仅允许 Debug CLI 通过 PID 定位。Release CLI 仅允许
 
 ## 构建与复验
 
-仓库根目录执行，使用未占用的构建名和测试工程名。以下为本次命令，完整顺序及先决条件见 [使用说明](../README.md#开发和复验)。
+以下为 0.1.0 验收时从仓库根目录执行的命令。复验历史版本请使用对应提交。当前版本构建和测试请参阅[维护指南](maintaining.md#build-and-verify-a-package)。
 
 ```powershell
 ./Tools/Test-UpeContracts.ps1

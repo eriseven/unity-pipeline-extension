@@ -55,11 +55,15 @@ flowchart TB
 ### 2.1 目录
 
 ```text
-Packages/com.local.unity-pipeline-extension/
+Packages/com.eriseven.unity-pipeline-extension/
   package.json
+  README.md, README.zh-CN.md   英文和简体中文安装说明
+  CHANGELOG.md, LICENSE.md    变更记录和 MIT 许可证
   Editor/Core/                 窗口、控件、选择器、动作、验证
   Editor/Commands/             Pipeline 命令与参数映射
-  Tests/Editor/                测试窗口、选择器与命令测试
+  Tests/Editor/                编辑器测试，Probes/ 保存测试窗口与命令
+  Samples~/GreetingWindow/     可选导入的示例窗口
+  Documentation~/              随包提供的离线手册
 Tools/UnityDialog/
   UnityDialog.slnx
   src/Core/                    目标解析、快照、结果与风险判断
@@ -71,7 +75,7 @@ contracts/v1/                  JSON Schema、成功与失败样例
 docs/                          设计、支持矩阵、实机验证记录
 ```
 
-包名 `com.local.unity-pipeline-extension` 仅作本地开发标识。Core 与 Commands 分设 Editor-only asmdef。Commands 引用 Core、`Unity.Pipeline.Attributes`、`Unity.Pipeline`，使用官方 Editor 辅助类时再引用 `Unity.Pipeline.Editor`。用 `versionDefines` 检查 `com.unity.pipeline` 最低版本 1.1.0，配合 `defineConstraints` 跳过缺少依赖的 Commands 程序集。
+0.2.0 起统一使用包名 `com.eriseven.unity-pipeline-extension`，迁移和安装步骤见[中文说明](../README.zh-CN.md)。Core 与 Commands 分设 Editor-only asmdef。Commands 引用 Core、`Unity.Pipeline.Attributes`、`Unity.Pipeline`，使用官方 Editor 辅助类时再引用 `Unity.Pipeline.Editor`。用 `versionDefines` 检查 `com.unity.pipeline` 最低版本 1.1.0，配合 `defineConstraints` 跳过缺少依赖的 Commands 和 Tests 程序集。
 
 ### 2.2 能力探测与路由
 

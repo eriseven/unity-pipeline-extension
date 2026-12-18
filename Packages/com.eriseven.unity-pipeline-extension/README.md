@@ -1,0 +1,32 @@
+# Unity Pipeline Extension
+
+English · [简体中文](README.zh-CN.md) · [Command reference](Documentation~/index.md) · [Changelog](CHANGELOG.md)
+
+Use Unity CLI to inspect Editor windows, submit UI Toolkit controls and click buttons in IMGUI windows that explicitly support automation. All assemblies are Editor-only. The separate Windows dialog utility is optional.
+
+## Install
+
+In **Window → Package Manager**, choose **+ → Install package from Git URL** to install from [GitHub](https://github.com/eriseven/unity-pipeline-extension). Use this URL for the extension in step 3.
+
+```text
+https://github.com/eriseven/unity-pipeline-extension.git?path=/Packages/com.eriseven.unity-pipeline-extension#main
+```
+
+1. Install Unity CLI and **one** source of `com.unity.pipeline` 1.1.0 or later. Use the [2022.3 backport](https://github.com/eriseven/unity-pipeline-backport) on Unity 2022.3 or the official package on Unity 6. UPM does not install Pipeline automatically.
+2. Upgrading from 0.1.x? Remove `com.local.unity-pipeline-extension` first, including any embedded copy. Update any `testables` entry to `com.eriseven.unity-pipeline-extension`. Both IDs contain the same assemblies.
+3. Use the Git URL above, install from tarball with the extension's `.tgz`, or install from disk with this folder's `package.json`. Unity 2022.3 labels these actions **Add**.
+4. Wait for compilation. Run these commands in the target project with the Editor open.
+
+```powershell
+unity status --project-path .
+unity command --query 'upe\.' --project-path .
+unity --json command upe.window list --project-path .
+```
+
+## Try a complete interaction
+
+Import **Greeting Window** from this package's **Samples** tab. Open **Window → Unity Pipeline Extension → Greeting**. Follow the [walkthrough](Documentation~/index.md#try-the-sample) to set a name, submit the button once and read back the greeting.
+
+Use fresh IDs from a unique query for every write. The Editor must be responsive. A native modal dialog can block all three command groups.
+
+[MIT license](LICENSE.md)

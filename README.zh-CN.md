@@ -1,0 +1,72 @@
+# Unity Pipeline Extension
+
+[English](README.md) · **简体中文** · [命令手册](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md) · [变更记录](Packages/com.eriseven.unity-pipeline-extension/CHANGELOG.md) · [问题反馈](https://github.com/eriseven/unity-pipeline-extension/issues) · [MIT 许可证](Packages/com.eriseven.unity-pipeline-extension/LICENSE.md)
+
+通过 Unity CLI 操作 Unity 编辑器窗口。即使多个窗口同名，也可以按 ID 选定窗口，查询 UI Toolkit 控件、填写字段、提交按钮并回读结果。IMGUI 点击仅适用于已实现适配接口的窗口。
+
+**UPM 包名** `com.eriseven.unity-pipeline-extension` · **最低版本** Unity 2022.3 · **适用范围** 仅编辑器
+
+## 安装
+
+先安装 Unity CLI 和一个来源的 `com.unity.pipeline`。Pipeline 是可选编译依赖。未安装时，核心程序集可以加载，CLI 命令组不会启用。
+
+| 目标编辑器 | Pipeline 来源 | Windows 实测环境 |
+| --- | --- | --- |
+| Unity 2022.3 | [Unity 2022.3 移植版](https://github.com/eriseven/unity-pipeline-backport) | 2022.3.62f3 · Pipeline 1.1.0 · CLI 1.4.0 |
+| Unity 6 | 官方 `com.unity.pipeline` 1.1.0 或更高版本 | 6000.6.9f1 · Pipeline 1.1.0 · CLI 1.4.0 |
+
+**从 0.1.x 升级时**，请先备份本地修改，移除 `com.local.unity-pipeline-extension`，并检查 `Packages/` 下是否还有嵌入式副本。如已配置 `testables`，将其中的旧 ID 替换为新 ID。程序集名、已有 GUID 和 `upe.*` 命令名不变，同时安装新旧两个包会产生冲突。
+
+在 **Window → Package Manager** 点击 **+**，任选一种安装方式。
+
+| 方式 | 操作 |
+| --- | --- |
+| 本地压缩包 | 从 tarball 安装 `com.eriseven.unity-pipeline-extension-0.2.0.tgz`。也可以[自行打包](#构建-upm-包)。 |
+| 本地源码 | 从磁盘选择[包清单](Packages/com.eriseven.unity-pipeline-extension/package.json)，直接引用源码目录。 |
+| GitHub | 选择从 Git URL 安装，粘贴下方地址即可使用 [main 分支](https://github.com/eriseven/unity-pipeline-extension/tree/main)。如需固定版本，请将 `main` 替换为完整提交 SHA。 |
+
+```text
+https://github.com/eriseven/unity-pipeline-extension.git?path=/Packages/com.eriseven.unity-pipeline-extension#main
+```
+
+仓库根目录是 Unity 6 开发工程，Git 安装时必须保留包子目录路径。Unity 2022.3 工程可以直接使用包，无需打开根工程。
+
+## 首次使用
+
+等待编辑器编译完成，在目标工程根目录执行以下命令。
+
+```powershell
+unity status --project-path .
+unity command --query 'upe\.' --project-path .
+unity --json command upe.window list --project-path .
+```
+
+在包的 **Samples** 页导入 **Greeting Window**，从 **Window → Unity Pipeline Extension → Greeting** 打开窗口。运行[手册中的 PowerShell 示例](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#try-the-sample)，脚本会填写 `Ada`、点击一次按钮并回读 `Hello, Ada!`。
+
+| 命令组 | 操作 | 主要限制 |
+| --- | --- | --- |
+| `upe.window` | `list`、`inspect`、`focus`、`close` | 仅允许关闭实现 `Upe.ISafeClose` 且没有未保存内容的窗口。 |
+| `upe.ui` | `tree`、`query`、`set`、`select`、`scroll`、`click` | 写入前须查询唯一控件。ID 只能写入一次，30 秒后过期。 |
+| `upe.imgui` | `snapshot`、`click` | 目标须实现 `Upe.IImguiTarget` 并保持焦点，快照有效期 10 秒。 |
+
+`dispatched` 表示事件已经发出。重试前先回读业务状态。处理 Windows 原生消息框请参阅[独立对话框工具](Tools/UnityDialog/README.zh-CN.md)，该工具单独打包。
+
+## 构建 UPM 包
+
+准备 PowerShell 7、npm 和 tar，在仓库根目录执行
+
+```powershell
+./Tools/Publish-Upe.ps1 -PackageOnly
+```
+
+脚本会校验元数据和压缩包清单，在 `dist/0.2.0/` 生成安装包和 `SHA256SUMS`。无需 .NET SDK，构建过程不会上传文件。重复打包时用 `-BuildName` 指定新的输出目录名。
+
+## 仓库导航
+
+| 路径 | 用途 |
+| --- | --- |
+| [Packages/com.eriseven.unity-pipeline-extension](Packages/com.eriseven.unity-pipeline-extension/) | UPM 唯一发布源，包含编辑器代码、测试、示例、离线手册和许可证 |
+| `Assets/`、`ProjectSettings/`、`Packages/manifest.json` | Unity 6 开发工程 |
+| [Tools](Tools/) 和 [contracts/v1](contracts/v1/) | 构建、隔离测试、可选原生工具和 JSON 契约 |
+| [维护指南](docs/maintaining.md) | 开发、验证、版本管理和发布 |
+| [验证记录](docs/validation.md) · [设计文档](docs/unity-editor-automation-design.md) | 实测结果和设计背景 |

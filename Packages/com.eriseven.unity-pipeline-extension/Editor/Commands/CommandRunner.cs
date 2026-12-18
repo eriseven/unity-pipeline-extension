@@ -3,7 +3,7 @@ using Unity.Pipeline.Commands;
 
 namespace Upe
 {
-    internal static partial class WindowCommands
+    internal static class CommandRunner
     {
         internal static ExitCode Run(CommandContext cmd, Func<object> action)
         {
@@ -19,8 +19,5 @@ namespace Upe
                 return e.Message.StartsWith("STALE_") ? ExitCode.NotFound : ExitCode.InvalidUsage;
             }
         }
-
-        [CliGroupCommand("upe.window", "List loaded editor windows.", Effect = CommandEffect.ReadOnly)]
-        internal static ExitCode List(CommandContext cmd) => Run(cmd, WindowCatalog.Snapshot);
     }
 }

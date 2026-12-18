@@ -22,7 +22,7 @@ namespace Upe.Tests
         }
 
         [CliGroupCommand("upe.probe", "Open a disposable pair of test windows.", Effect = CommandEffect.Additive)]
-        internal static ExitCode Setup(CommandContext cmd) => WindowCommands.Run(cmd, () =>
+        internal static ExitCode Setup(CommandContext cmd) => CommandRunner.Run(cmd, () =>
         {
             RequireLab();
             if (current != null) throw new Rejection("PROBE_BUSY");
@@ -34,7 +34,7 @@ namespace Upe.Tests
         [CliGroupCommand("upe.probe", "Close this test run only.", Effect = CommandEffect.Destructive)]
         internal static ExitCode Cleanup(CommandContext cmd,
             [CliArg("run-id", "Test run ID.", Required = true)] string runId)
-            => WindowCommands.Run(cmd, () =>
+            => CommandRunner.Run(cmd, () =>
             {
                 var pair = Get(runId);
                 dialog?.Cleanup();

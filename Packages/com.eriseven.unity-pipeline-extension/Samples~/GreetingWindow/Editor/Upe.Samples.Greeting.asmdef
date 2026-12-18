@@ -1,0 +1,5 @@
+{
+  "name": "Upe.Samples.Greeting",
+  "references": ["Upe.Core"],
+  "includePlatforms": ["Editor"]
+}
