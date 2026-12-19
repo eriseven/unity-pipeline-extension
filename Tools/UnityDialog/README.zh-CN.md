@@ -2,9 +2,15 @@
 
 [English](README.md) · **简体中文** · [扩展首页](../../README.zh-CN.md) · [验证记录](../../docs/validation.md)
 
-Windows x64 独立工具，用于识别及应答同一用户会话中 Unity 编辑器的标准原生消息框。即使编辑器主线程被模态弹窗阻塞，也可以单独运行。工具不随 UPM 包安装，目前没有 macOS 后端。
+Windows x64 独立工具，用于识别及应答同一用户会话中 Unity 编辑器的标准原生消息框。即使编辑器主线程被模态弹窗阻塞，也可以单独运行。UPM 包内置自包含单文件版，目前没有 macOS 后端。
 
-完整解压 `unity-dialog-win-x64.zip`。发行版已包含运行时。将 `unity-dialog.exe` 所在目录加入当前终端 PATH，或使用完整路径。
+打开 **Window → Unity Pipeline Extension → Unity Dialog** 并点击 **Install**。点击 **Copy command** 即可复制包含完整路径的 PowerShell 命令。独立 ZIP 也包含同一个 EXE，重新分发时请保留许可说明。
+
+Codex 用户可在同一窗口点击 **Install skill** 安装[技能](../../Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#optional-agent-skill)，无需配置 PATH。如需手动使用下面的短命令，可仅为当前 PowerShell 会话设置 PATH。
+
+```powershell
+$env:Path = "$env:LOCALAPPDATA\UnityPipelineExtension\bin;$env:Path"
+```
 
 ## 检查目标
 

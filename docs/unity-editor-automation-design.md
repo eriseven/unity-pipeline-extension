@@ -64,6 +64,7 @@ Packages/com.eriseven.unity-pipeline-extension/
   Tests/Editor/                编辑器测试，Probes/ 保存测试窗口与命令
   Samples~/GreetingWindow/     可选导入的示例窗口
   Documentation~/              随包提供的离线手册
+  Tools~/win-x64/             单文件 unity-dialog.exe、SHA-256 和运行时许可说明
 Tools/UnityDialog/
   UnityDialog.slnx
   src/Core/                    目标解析、快照、结果与风险判断
@@ -211,7 +212,7 @@ flowchart LR
 
 ### 4.1 进程模型
 
-采用 C#、.NET 10、System.CommandLine、System.Text.Json。先发布 `win-x64` 自包含目录，Windows UIA 依赖只进入 Windows 构建。第 4 节的 macOS 部分仅供阶段 D 实施，届时再创建 `osx-arm64` 和 `osx-x64` 发布目标。
+采用 C#、.NET 10、System.CommandLine、System.Text.Json。0.3.0 起发布 `win-x64` 自包含单文件，UPM 包内置同一份 EXE，Windows 编辑器菜单按用户选择复制到本地用户目录。Windows UIA 在独立进程中运行。第 4 节的 macOS 部分仅供阶段 D 实施，届时再创建 `osx-arm64` 和 `osx-x64` 发布目标。
 
 ```mermaid
 flowchart TB

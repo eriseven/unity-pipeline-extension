@@ -21,7 +21,7 @@
 
 | 方式 | 操作 |
 | --- | --- |
-| 本地压缩包 | 从 tarball 安装 `com.eriseven.unity-pipeline-extension-0.2.0.tgz`。也可以[自行打包](#构建-upm-包)。 |
+| 本地压缩包 | 从 tarball 安装 `com.eriseven.unity-pipeline-extension-0.3.0.tgz`。也可以[自行打包](#构建-upm-包)。 |
 | 本地源码 | 从磁盘选择[包清单](Packages/com.eriseven.unity-pipeline-extension/package.json)，直接引用源码目录。 |
 | GitHub | 选择从 Git URL 安装，粘贴下方地址即可使用 [main 分支](https://github.com/eriseven/unity-pipeline-extension/tree/main)。如需固定版本，请将 `main` 替换为完整提交 SHA。 |
 
@@ -49,7 +49,19 @@ unity --json command upe.window list --project-path .
 | `upe.ui` | `tree`、`query`、`set`、`select`、`scroll`、`click` | 写入前须查询唯一控件。ID 只能写入一次，30 秒后过期。 |
 | `upe.imgui` | `snapshot`、`click` | 目标须实现 `Upe.IImguiTarget` 并保持焦点，快照有效期 10 秒。 |
 
-`dispatched` 表示事件已经发出。重试前先回读业务状态。处理 Windows 原生消息框请参阅[独立对话框工具](Tools/UnityDialog/README.zh-CN.md)，该工具单独打包。
+`dispatched` 表示事件已经发出。重试前先回读业务状态。
+
+## 安装 Windows 原生弹窗工具
+
+包内附带 Windows x64 单文件版 [Unity Dialog](Tools/UnityDialog/README.zh-CN.md)。请在弹窗阻塞编辑器之前打开 **Window → Unity Pipeline Extension → Unity Dialog**，点击 **Install**，再点击 **Copy command** 并将命令粘贴到 PowerShell 检查运行环境。此菜单不依赖 Pipeline。
+
+安装器会校验 SHA-256，将程序复制到 `%LOCALAPPDATA%\UnityPipelineExtension\bin\unity-dialog.exe`。无需联网、安装 .NET 或修改 PATH，导入包不会自动运行工具。当前 Windows 用户的所有项目共用一份安装。更新包后可点击 **Refresh** 检查差异，确认 **Replace** 后才会替换旧文件。移除方法见[离线手册](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#unity-dialog-on-windows)。
+
+### 配合 Codex 使用
+
+在同一窗口点击 **Install skill**，将 [unity-dialog 技能](Packages/com.eriseven.unity-pipeline-extension/Skills~/unity-dialog/SKILL.md) 安装到当前用户的 `%USERPROFILE%\.agents\skills\unity-dialog\SKILL.md`。它会按完整路径查找 EXE，无需配置 PATH。可以输入 `$unity-dialog 检查当前 Unity 工程是否被原生弹窗阻塞，不要点击任何按钮。` 如技能未出现，重启 Codex。其他客户端可点击 **Show bundled skill**，将整个文件夹复制到对应技能目录。[配置、更新和移除](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#optional-agent-skill)。
+
+如果 `doctor` 成功而 `list` 返回 `ACCESS_DENIED`，请检查 Agent 是否有权访问 Unity 所在的 Windows 桌面会话。修改 PATH 无法解决这个权限问题。
 
 ## 构建 UPM 包
 
@@ -59,7 +71,7 @@ unity --json command upe.window list --project-path .
 ./Tools/Publish-Upe.ps1 -PackageOnly
 ```
 
-脚本会校验元数据和压缩包清单，在 `dist/0.2.0/` 生成安装包和 `SHA256SUMS`。无需 .NET SDK，构建过程不会上传文件。重复打包时用 `-BuildName` 指定新的输出目录名。
+脚本会校验内置 EXE、元数据和压缩包清单，在 `dist/0.3.0/` 生成安装包和 `SHA256SUMS`。无需 .NET SDK，构建过程不会上传文件。重复打包时用 `-BuildName` 指定新的输出目录名。
 
 ## 仓库导航
 

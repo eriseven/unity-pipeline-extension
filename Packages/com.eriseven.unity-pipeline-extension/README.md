@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md) · [Command reference](Documentation~/index.md) · [Changelog](CHANGELOG.md)
 
-Use Unity CLI to inspect Editor windows, submit UI Toolkit controls and click buttons in IMGUI windows that explicitly support automation. All assemblies are Editor-only. The separate Windows dialog utility is optional.
+Use Unity CLI to inspect Editor windows, submit UI Toolkit controls and click buttons in IMGUI windows that explicitly support automation. All assemblies are Editor-only. The package includes an optional Windows x64 tool for native dialogs.
 
 ## Install
 
@@ -22,6 +22,12 @@ unity status --project-path .
 unity command --query 'upe\.' --project-path .
 unity --json command upe.window list --project-path .
 ```
+
+## Install Unity Dialog on Windows
+
+Open **Window → Unity Pipeline Extension → Unity Dialog** and click **Install**. Choose **Copy command** and paste it into PowerShell to check the installation. No network access, .NET installation or PATH change is required. The [offline guide](Documentation~/index.md#unity-dialog-on-windows) covers replacement and removal.
+
+For Codex, click **Install skill** in the same window. Try `$unity-dialog Check this project for blocking dialogs without clicking anything.` See [skill setup](Documentation~/index.md#optional-agent-skill) for other clients, updates and removal.
 
 ## Try a complete interaction
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0] - 2026-12-19
+
+### Added
+
+- Added an optional `unity-dialog` agent skill and a separate install action in the Unity Dialog window. The skill resolves the executable without PATH.
+- Bundled the Windows x64 `unity-dialog.exe` as a self-contained single file. Use **Window → Unity Pipeline Extension → Unity Dialog** to install or update it for the current user. Installation is optional and offline.
+- Added integrity checks for the bundled executable and the installed copy. The standalone tool's `doctor` response now includes its version.
+
 ## [0.2.0] - 2026-12-18
 
 ### Changed

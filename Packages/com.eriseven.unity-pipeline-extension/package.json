@@ -1,7 +1,7 @@
 {
   "name": "com.eriseven.unity-pipeline-extension",
   "displayName": "Unity Pipeline Extension",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "unity": "2022.3",
   "description": "Inspect Editor windows, query UI Toolkit controls and operate adapted IMGUI windows from Unity CLI. Commands require com.unity.pipeline 1.1.0 or later. Use the Pipeline backport on Unity 2022.3.",
   "author": {
@@ -42,6 +42,8 @@
     "Tests",
     "Tests.meta",
     "Samples~",
+    "Tools~/win-x64",
+    "Skills~/unity-dialog/SKILL.md",
     "Documentation~",
     "README*.md",
     "README*.md.meta",

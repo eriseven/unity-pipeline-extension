@@ -4,6 +4,36 @@
 
 Run commands from the project directory in PowerShell 7. Use `--project-path` with the intended project if you run them elsewhere. Keep the interactive Editor open. A blocked main thread cannot service requests.
 
+## Unity Dialog on Windows
+
+On Windows x64, open **Window → Unity Pipeline Extension → Unity Dialog**. The installer works independently of the Pipeline commands. Open it before a modal window blocks the Editor.
+
+1. Click **Install** to copy the self-contained executable into the current user's local application data. The package includes the .NET runtime in this file. Importing the package alone never installs or launches it.
+2. Click **Copy command** and paste into PowerShell. The command runs `doctor --json`. Check for `status: "ok"` and `interactive: true`. **Show in Explorer** selects the installed file.
+3. Run the following with the target Unity project open, from its root, in the same Windows user session.
+
+```powershell
+$dialog = Join-Path $env:LOCALAPPDATA 'UnityPipelineExtension\bin\unity-dialog.exe'
+& $dialog doctor --json
+& $dialog list --project-path . --json
+```
+
+The tool only recognizes supported native message boxes. An empty list cannot rule out other modal windows. Inspect the target, message and button before any answer. Never replay an action with an unknown outcome.
+
+**Updates.** All projects for the current user share this installation. **Refresh** compares the installed file to the bundled SHA-256. **Replace** asks for confirmation if the files differ. Close any active tool processes first. The checksum detects a damaged copy. Install only packages from a trusted source.
+
+**Removal.** Uninstalling the UPM package leaves the independent tool in place. To remove it, delete only the installed `unity-dialog.exe` shown above. PATH is unchanged. Other platforms can use the Editor extension without this tool.
+
+### Optional agent skill
+
+Installing the EXE and teaching an agent how to find it are independent actions. Select **Show bundled skill** to review [SKILL.md](../Skills~/unity-dialog/SKILL.md). Click **Install skill** to copy only that file to `%USERPROFILE%\.agents\skills\unity-dialog\SKILL.md` for the current Windows user. Codex scans this [user skill location](https://developers.openai.com/codex/skills/). If it does not appear, restart Codex. Other clients can use **Show bundled skill** and copy the entire `unity-dialog` folder to their own skills location.
+
+Try `$unity-dialog Inspect native dialogs blocking the Unity project in this directory. Do not press any buttons.` The skill gives the agent the full tool path and steps for a read-only check. It cannot grant access to another desktop session or bypass a sandbox. A user must authorize the intended action before the agent answers a prompt.
+
+If `doctor` succeeds but `list` reports `ACCESS_DENIED`, the tool is installed. Check whether the agent can access the Editor in the same interactive Windows session. Changing PATH will not grant that access.
+
+**Refresh** checks for a different skill. **Replace skill** asks for confirmation and overwrites only the installed SKILL.md. Back up local edits first. Removing the package leaves the skill in place. To remove it separately, delete the installed SKILL.md after checking for your own edits.
+
 ## Try the sample
 
 In Package Manager, find **Unity Pipeline Extension → Samples → Greeting Window** and select **Import**. Wait for compilation, then open **Window → Unity Pipeline Extension → Greeting**. The sample keeps all state in its own Editor window. It needs no test assembly, lab marker or scene.

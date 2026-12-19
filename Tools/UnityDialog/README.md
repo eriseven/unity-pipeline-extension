@@ -2,9 +2,15 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Extension](../../README.md) · [Validation history](../../docs/validation.md)
 
-This optional process inspects recognized native Unity message boxes in your Windows session. It can work while a modal dialog blocks Pipeline. It ships separately from the UPM extension. There is no macOS backend.
+This optional process inspects recognized native Unity message boxes in your Windows session. It can work while a modal dialog blocks Pipeline. The UPM package includes a Windows x64 self-contained EXE. There is no macOS backend.
 
-Extract the whole `unity-dialog-win-x64.zip` archive. The release executable is self-contained. Add the directory containing `unity-dialog.exe` to the current terminal's PATH or invoke its full path.
+Open **Window → Unity Pipeline Extension → Unity Dialog** and click **Install**. Use **Copy command** for an absolute PowerShell command. The standalone ZIP also contains the same single executable. Keep its notices for redistribution.
+
+Codex users can select **Install skill** in the same window for [PATH-independent discovery](../../Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#optional-agent-skill). To use the short commands below manually, add the installed directory to the current PowerShell session only.
+
+```powershell
+$env:Path = "$env:LOCALAPPDATA\UnityPipelineExtension\bin;$env:Path"
+```
 
 ## Identify a dialog
 

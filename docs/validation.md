@@ -1,5 +1,26 @@
 # UPE 开发验证记录
 
+## 0.3.0 · 单文件工具和离线安装
+
+2026-12-19 在 Windows x64、Unity CLI 1.4.0 下验证。仅打包和组合构建的 UPM 压缩包哈希一致。两次构建均包含 72 个文件、36 个唯一 GUID。单文件工具在两个临时安装目录独立执行 `doctor --json`，均返回 `ok` 和版本 `0.3.0`。
+
+| 验证项 | 结果 |
+|---|---|
+| Unity 2022.3.62f3 + 移植版 Pipeline 1.1.0 | 16/16 EditMode 通过。确认安装菜单和校验状态，控制台 0 错误 |
+| Unity 6000.6.9f1 + 官方 Pipeline 1.1.0 | 16/16 EditMode 通过。确认安装菜单和校验状态，控制台 0 错误 |
+| 安装、替换与错误处理 | 两边都将窗口目标重定向到隔离工程的临时目录并触发 Install。自动测试覆盖替换、文件变化、损坏拒绝和旧文件保留。未写入用户正式安装目录或修改 PATH |
+| Windows 原生消息框 | .NET 测试 7/7。Unity 6 初次后台回调等待超时，清理后开启 auto-tick，临时安装的程序通过 Question、Cancel、Save、Ignore、Reload 共 5/5，原场景与 auto-tick 已恢复 |
+
+以上为加入 Skill 前的结果。未重新验证 Player 构建和其他操作系统。
+
+### 0.3.0 · 可选的 unity-dialog Skill
+
+同日用包含 Skill 的压缩包在上述两个版本分别通过 17/17 EditMode 测试，退出前控制台均为 0 错误。两边都将安装窗口的目标重定向至带空格的临时用户目录，先点击 Install skill 并比对文件哈希，再点击 Install。未写入真实用户的工具或技能目录，未修改 PATH。测试覆盖检查后文件发生变化时拒绝覆盖。
+
+补充用户目录回退逻辑后，在无法解析 `unity-dialog` 短命令的 PowerShell 会话中测试定位脚本。两个临时目录的 EXE 均返回 `doctor` 成功。沙箱内的 `list` 返回 `ACCESS_DENIED`，在获准访问桌面的会话中按工程路径查询均返回目标编辑器 PID 和空弹窗列表。本次未测试 Codex 自动触发。
+
+更新 Skill 文本和说明后通过格式校验及重新打包检查，共 73 个文件、36 个唯一 GUID。`dist/0.3.0-agent/` 下压缩包的 SHA-256 为 `0C13FC496948968FA00D643DC0F20D73F7A2373190E921383A7D5C04721E97F0`。
+
 ## 0.2.0 · UPM 改名与安装验证
 
 2026-12-18 在 Windows 使用 Unity CLI 1.4.0 和同一份 `com.eriseven.unity-pipeline-extension-0.2.0.tgz`。当前构建及复验步骤见[维护指南](maintaining.md)，下文旧版本记录保留当时的包名、命令和哈希。

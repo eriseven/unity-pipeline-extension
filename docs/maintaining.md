@@ -14,10 +14,12 @@ Open the repository root in the Editor specified by [ProjectVersion.txt](../Proj
 | `Tests/Editor` | EditMode tests in `Upe.Tests`. The `Probes/` folder contains test windows and lab commands. |
 | `Samples~/GreetingWindow` | Importable example with its own Editor-only assembly |
 | `Documentation~/index.md` | Offline reference and executable quick start |
+| `Skills~/unity-dialog/SKILL.md` | Standalone agent instructions. Keep the lookup path, command examples, token lifetime and risk handling aligned with the installed tool. |
+| `Tools~/win-x64` | Self-contained Unity Dialog executable, SHA-256 checksum and third-party notices for offline installation |
 
 All assemblies target the Editor. Keep the `com.unity.pipeline` version define and constraint in both Commands and Tests in sync. Keep Core free of Pipeline references. The official package and the 2022.3 backport share an ID. A mandatory registry dependency would interfere with host selection.
 
-When moving a Unity asset, move its existing `.meta` with it. Import new files in the development Editor and include generated metadata in version control. The two folders ending in `~` are ignored by normal asset import. Sample scripts compile when the user imports the sample into Assets.
+When moving a Unity asset, move its existing `.meta` with it. Import new files in the development Editor and include generated metadata in version control. Folders ending in `~` are ignored by normal asset import. Sample scripts compile when the user imports the sample into Assets.
 
 ## Build and verify a package
 
@@ -65,14 +67,16 @@ Expect all EditMode cases to pass, both scripts to finish and no compilation or 
 ## Distribute a release
 
 1. Update the semantic version in the package manifest and add a dated entry to its changelog. Keep the two pairs of READMEs, sample instructions and supported Editor matrix in sync. Preserve old validation records.
-2. Build a fresh tarball. Test this exact file in both labs. Verify that the package includes the MIT license and excludes the host, build tools, native binaries and test marker.
+2. Build a fresh tarball. Test this exact file in both labs. Verify that the package includes the MIT license and only the approved executable in `Tools~/win-x64`. Exclude the host, build tools and test marker.
 3. Commit the source, metadata, scripts, docs and relevant host lockfile changes. Keep generated outputs in the ignored `dist/` directory.
 4. For direct UPM distribution, provide the tested `.tgz` and `SHA256SUMS`. For a tagged release on [eriseven/unity-pipeline-extension](https://github.com/eriseven/unity-pipeline-extension), push an annotated version tag after approval. Replace `#main` in the [Git installation URL](../README.md#install) with the published tag and verify it in a clean consumer project. Keep `?path=/Packages/com.eriseven.unity-pipeline-extension` before the revision.
 5. For a private scoped registry, configure the registry and `com.eriseven` scope in the consuming project. Publish only the verified package to the intended registry. Check the resolved source and version in the consumer's lockfile. The local build scripts do not publish to a registry, create tags or upload releases.
 
 ## Optional Windows utility
 
-The [dialog tool](../Tools/UnityDialog/README.md) has its own version and requires .NET SDK 10 to build. Use Windows x64 and an interactive desktop. The combined build includes the same UPM validation and creates a self-contained ZIP alongside the tarball.
+Use Windows x64, an interactive desktop and .NET SDK 10 to rebuild the [dialog tool](../Tools/UnityDialog/README.md). Update its version in `Tools/UnityDialog/Directory.Build.props` when changing the CLI. Run `./Tools/Update-UpeDialog.ps1` to rebuild only the payload. The combined build below runs that script, validates the tarball and produces a separate ZIP with the same executable.
+
+Commit the executable, checksum and runtime notices in `Tools~/win-x64` together with the source changes. Git installations and `-PackageOnly` builds use those files directly. The executable is stored as a regular Git binary so that Git installations do not depend on LFS for this file. The published EXE works on its own. Do not copy build folders into the package.
 
 ```powershell
 dotnet build Tools/UnityDialog/UnityDialog.slnx -m:1
@@ -84,7 +88,7 @@ $exe = './Library/UpeWindows/unity-dialog/unity-dialog.exe'
 & $exe doctor --json
 ```
 
-For the full native regression, use a fresh Unity 6 lab, open its SampleScene and run the following with English dialog labels. The tests deliberately raise dialogs and can save or reload disposable test scenes. The debug host only accepts test targets in its debug workflow.
+For the full native regression, use a fresh Unity 6 lab, open its SampleScene and run the following with English dialog labels. The tests deliberately raise dialogs and can save or reload disposable test scenes. For a background Editor, record the previous auto-tick setting, temporarily enable it and restore it after the test to allow queued callbacks to run.
 
 ```powershell
 unity --json command scene open --path Assets/Scenes/SampleScene.unity --project-path $official

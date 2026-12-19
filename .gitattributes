@@ -14,6 +14,8 @@
 *.asmref text eol=lf
 *.shader text eol=lf
 *.json text eol=lf
+# Keep the UPM payload available to Git installs without an LFS client.
+Packages/com.eriseven.unity-pipeline-extension/Tools~/win-x64/unity-dialog.exe binary
 
 # 二进制源文件按扩展名追踪，兼容大小写混用。首次暂存前确认 Git LFS 已启用。
 *.[pP][sS][dD] filter=lfs diff=lfs merge=lfs -text

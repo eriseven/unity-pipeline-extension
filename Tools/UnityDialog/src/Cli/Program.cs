@@ -38,6 +38,7 @@ internal static class Program
         const string coverage = "recognized-native-dialogs";
         if (command == "doctor")
             return Emit(new { schemaVersion, status = "ok", platform = "windows",
+                version = typeof(Program).Assembly.GetName().Version?.ToString(3),
                 architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
                 backend, interactive = Environment.UserInteractive, access = "per-target" });
         var target = EditorProcess.Resolve(parsed.GetValue(Pid), parsed.GetValue(Project));
@@ -74,7 +75,7 @@ internal static class Program
         var start = new ProcessStartInfo(exe) { RedirectStandardOutput = true,
             UseShellExecute = false, CreateNoWindow = true };
         if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-            start.ArgumentList.Add(typeof(Program).Assembly.Location);
+            start.ArgumentList.Add(Environment.GetCommandLineArgs()[0]);
         start.ArgumentList.Add("--worker");
         foreach (var arg in args) start.ArgumentList.Add(arg);
         using var process = Process.Start(start)!;

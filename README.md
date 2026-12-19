@@ -21,7 +21,7 @@ In **Window → Package Manager**, click **+** and choose one installation metho
 
 | Source | What to select |
 | --- | --- |
-| Tarball | Install from tarball and select `com.eriseven.unity-pipeline-extension-0.2.0.tgz`. [Build it locally](#build-the-upm-package) if needed. |
+| Tarball | Install from tarball and select `com.eriseven.unity-pipeline-extension-0.3.0.tgz`. [Build it locally](#build-the-upm-package) if needed. |
 | Local checkout | Install from disk and select [the package manifest](Packages/com.eriseven.unity-pipeline-extension/package.json). This links the source directory. |
 | GitHub | Install from Git URL and paste the URL below to use the [main branch](https://github.com/eriseven/unity-pipeline-extension/tree/main). For a reproducible install, replace `main` with a full commit SHA. |
 
@@ -49,7 +49,17 @@ For a reproducible write, import **Greeting Window** under the package's **Sampl
 | `upe.ui` | `tree`, `query`, `set`, `select`, `scroll`, `click` | Use a unique query for each write. IDs are single-use and expire after 30 seconds. |
 | `upe.imgui` | `snapshot`, `click` | Use a focused `Upe.IImguiTarget` and a fresh frame within 10 seconds. |
 
-A dispatched event may still need a business-state check. Read the result before retrying. For native Windows message boxes, see the [separate dialog utility](Tools/UnityDialog/README.md). The utility ships outside UPM.
+A dispatched event may still need a business-state check. Read the result before retrying.
+
+## Unity Dialog on Windows
+
+The package includes a self-contained Windows x64 executable for [native message boxes](Tools/UnityDialog/README.md). Before a dialog blocks the Editor, open **Window → Unity Pipeline Extension → Unity Dialog**. Click **Install**, then **Copy command** and paste into PowerShell to run the health check. This menu works without Pipeline.
+
+The installer verifies SHA-256 and copies the tool to `%LOCALAPPDATA%\UnityPipelineExtension\bin\unity-dialog.exe`. It does not launch the tool, change PATH or download anything. All projects for this Windows user share that copy. After a package update, use **Refresh** and confirm **Replace** if needed. [Removal instructions](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#unity-dialog-on-windows).
+
+### Use with Codex
+
+Click **Install skill** in the same window to install the [unity-dialog skill](Packages/com.eriseven.unity-pipeline-extension/Skills~/unity-dialog/SKILL.md) for your Windows user. It locates the EXE without PATH. Try `$unity-dialog Check this Unity project for blocking dialogs without clicking anything.` For other agents, use **Show bundled skill** and copy the folder to the client's skills directory. [Setup, updates and removal](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#optional-agent-skill).
 
 ## Build the UPM package
 
@@ -59,7 +69,7 @@ From the repository root with PowerShell 7, npm and tar available, run
 ./Tools/Publish-Upe.ps1 -PackageOnly
 ```
 
-This creates the tarball and `SHA256SUMS` in `dist/0.2.0/`. It checks metadata and archive contents, needs no .NET SDK, and uploads nothing. For another build, pass a fresh `-BuildName`.
+This creates the tarball and `SHA256SUMS` in `dist/0.3.0/`. It verifies the bundled executable, metadata and archive contents, needs no .NET SDK, and uploads nothing. For another build, pass a fresh `-BuildName`.
 
 ## Repository guide
 

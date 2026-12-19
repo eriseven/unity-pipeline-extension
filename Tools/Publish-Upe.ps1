@@ -13,6 +13,7 @@ if (!$BuildName) { $BuildName = if ($PackageOnly) { $manifest.version } else { '
 if ($BuildName -in '.','..') { throw 'Invalid build name' }
 $outDir = "$root/dist/$BuildName"
 if (Test-Path $outDir) { throw 'Choose a fresh build name to avoid stale files.' }
+if (!$PackageOnly) { & "$PSScriptRoot/Update-UpeDialog.ps1" }
 & "$PSScriptRoot/Test-UpePackage.ps1" -Package $package
 New-Item -ItemType Directory -Path $outDir | Out-Null
 $npm = if ($IsWindows) { 'npm.cmd' } else { 'npm' }
@@ -20,10 +21,9 @@ $packed = & $npm pack $package --ignore-scripts --pack-destination $outDir --jso
 if ($LASTEXITCODE -or !$packed.filename) { throw 'npm pack failed' }
 & "$PSScriptRoot/Test-UpePackage.ps1" -Package $package -Archive "$outDir/$($packed.filename)"
 if (!$PackageOnly) {
-    dotnet publish "$root/Tools/UnityDialog/src/Cli/Cli.csproj" -c Release -r win-x64 --self-contained true -m:1 -p:UseSharedCompilation=false -p:DebugType=None -o "$outDir/unity-dialog"
-    if ($LASTEXITCODE) {throw 'dotnet publish failed'}
-    & "$outDir/unity-dialog/unity-dialog.exe" doctor --json
-    if ($LASTEXITCODE) {throw 'Smoke test failed'}
+    New-Item -ItemType Directory -Path "$outDir/unity-dialog" | Out-Null
+    Copy-Item "$package/Tools~/win-x64/*" -Destination "$outDir/unity-dialog"
+    Copy-Item "$package/LICENSE.md" -Destination "$outDir/unity-dialog"
     Compress-Archive -Path "$outDir/unity-dialog" -DestinationPath "$outDir/unity-dialog-win-x64.zip"
 }
 $checksums = foreach ($file in Get-ChildItem "$outDir/*" -Include *.tgz,*.zip -File) {
