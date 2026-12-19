@@ -8,6 +8,8 @@ Control Unity Editor windows from Unity CLI. Find the right window even when tit
 
 ## Install
 
+[Download 0.4.0-preview.1](https://github.com/eriseven/unity-pipeline-extension/releases/tag/v0.4.0-preview.1). For Unity Package Manager, choose the `.tgz` under **Assets**. It includes both native tools. The Windows ZIP and Apple Silicon tar.gz are optional standalone downloads. Compare your file's SHA-256 with `SHA256SUMS` before installing.
+
 Install Unity CLI and one source of `com.unity.pipeline` first. Pipeline is optional at compile time. Without it, the core assembly loads and the CLI commands stay disabled.
 
 | Target Editor | Pipeline source | Tested on Windows |
@@ -23,10 +25,10 @@ In **Window → Package Manager**, click **+** and choose one installation metho
 | --- | --- |
 | Tarball | Install from tarball and select `com.eriseven.unity-pipeline-extension-0.4.0-preview.1.tgz`. [Build it locally](#build-the-upm-package) if needed. |
 | Local checkout | Install from disk and select [the package manifest](Packages/com.eriseven.unity-pipeline-extension/package.json). This links the source directory. |
-| GitHub | Install from Git URL and paste the URL below to use the [main branch](https://github.com/eriseven/unity-pipeline-extension/tree/main). For a reproducible install, replace `main` with a full commit SHA. |
+| GitHub | Choose **Install package from git URL** and paste the version-pinned URL below. |
 
 ```text
-https://github.com/eriseven/unity-pipeline-extension.git?path=/Packages/com.eriseven.unity-pipeline-extension#main
+https://github.com/eriseven/unity-pipeline-extension.git?path=/Packages/com.eriseven.unity-pipeline-extension#v0.4.0-preview.1
 ```
 
 The repository root is a Unity 6 development project. Use the package subdirectory for Git installs. Unity 2022.3 users can consume the package directly without opening the development project.
@@ -67,9 +69,9 @@ The package includes a self-contained Windows x64 executable for [native message
 
 The installer verifies SHA-256 and copies the tool to `%LOCALAPPDATA%\UnityPipelineExtension\bin\unity-dialog.exe`. It does not launch the tool, change PATH or download anything. All projects for this Windows user share that copy. After a package update, use **Refresh** and confirm **Replace** if needed. [Removal instructions](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#unity-dialog-on-windows).
 
-### Use with Codex
+## Use with Codex
 
-Click **Install skill** in the same window to install the [unity-dialog skill](Packages/com.eriseven.unity-pipeline-extension/Skills~/unity-dialog/SKILL.md) for your Windows user. It locates the EXE without PATH. Try `$unity-dialog Check this Unity project for blocking dialogs without clicking anything.` For other agents, use **Show bundled skill** and copy the folder to the client's skills directory. [Setup, updates and removal](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#optional-agent-skill).
+Click **Install skill** in the same window to install the [unity-dialog skill](Packages/com.eriseven.unity-pipeline-extension/Skills~/unity-dialog/SKILL.md) for the current user on Windows or Apple Silicon. It locates the installed tool without changing PATH. Try `$unity-dialog Check this Unity project for blocking dialogs without clicking anything.` For other agents, use **Show bundled skill** and copy the folder to the client's skills directory. [Setup, updates and removal](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#optional-agent-skill).
 
 ## Build the Apple Silicon tool from source
 

@@ -8,6 +8,8 @@
 
 ## 安装
 
+[下载 0.4.0-preview.1 预览版](https://github.com/eriseven/unity-pipeline-extension/releases/tag/v0.4.0-preview.1)。在 **Assets** 下选择 `.tgz` 用于 Unity Package Manager 安装，包内已含双平台原生工具。仅需独立工具时，可选 Windows ZIP 或 Apple Silicon tar.gz。安装前请对照 `SHA256SUMS` 核实下载文件的 SHA-256。
+
 先安装 Unity CLI 和一个来源的 `com.unity.pipeline`。Pipeline 是可选编译依赖。未安装时，核心程序集可以加载，CLI 命令组不会启用。
 
 | 目标编辑器 | Pipeline 来源 | Windows 实测环境 |
@@ -23,10 +25,10 @@
 | --- | --- |
 | 本地压缩包 | 从 tarball 安装 `com.eriseven.unity-pipeline-extension-0.4.0-preview.1.tgz`。也可以[自行打包](#构建-upm-包)。 |
 | 本地源码 | 从磁盘选择[包清单](Packages/com.eriseven.unity-pipeline-extension/package.json)，直接引用源码目录。 |
-| GitHub | 选择从 Git URL 安装，粘贴下方地址即可使用 [main 分支](https://github.com/eriseven/unity-pipeline-extension/tree/main)。如需固定版本，请将 `main` 替换为完整提交 SHA。 |
+| GitHub | 选择从 Git URL 安装，粘贴下方固定到预览版标签的地址。 |
 
 ```text
-https://github.com/eriseven/unity-pipeline-extension.git?path=/Packages/com.eriseven.unity-pipeline-extension#main
+https://github.com/eriseven/unity-pipeline-extension.git?path=/Packages/com.eriseven.unity-pipeline-extension#v0.4.0-preview.1
 ```
 
 仓库根目录是 Unity 6 开发工程，Git 安装时必须保留包子目录路径。Unity 2022.3 工程可以直接使用包，无需打开根工程。
@@ -67,11 +69,11 @@ unity --json command upe.window list --project-path .
 
 安装器会校验 SHA-256，将程序复制到 `%LOCALAPPDATA%\UnityPipelineExtension\bin\unity-dialog.exe`。无需联网、安装 .NET 或修改 PATH，导入包不会自动运行工具。当前 Windows 用户的所有项目共用一份安装。更新包后可点击 **Refresh** 检查差异，确认 **Replace** 后才会替换旧文件。移除方法见[离线手册](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#unity-dialog-on-windows)。
 
-### 配合 Codex 使用
+## 配合 Codex 使用
 
-在同一窗口点击 **Install skill**，将 [unity-dialog 技能](Packages/com.eriseven.unity-pipeline-extension/Skills~/unity-dialog/SKILL.md) 安装到当前用户的 `%USERPROFILE%\.agents\skills\unity-dialog\SKILL.md`。它会按完整路径查找 EXE，无需配置 PATH。可以输入 `$unity-dialog 检查当前 Unity 工程是否被原生弹窗阻塞，不要点击任何按钮。` 如技能未出现，重启 Codex。其他客户端可点击 **Show bundled skill**，将整个文件夹复制到对应技能目录。[配置、更新和移除](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#optional-agent-skill)。
+在同一窗口点击 **Install skill**，将 [unity-dialog 技能](Packages/com.eriseven.unity-pipeline-extension/Skills~/unity-dialog/SKILL.md) 安装到当前用户的技能目录。Windows 和 Apple Silicon 上均可按完整路径查找已安装的工具，无需配置 PATH。可以输入 `$unity-dialog 检查当前 Unity 工程是否被原生弹窗阻塞，不要点击任何按钮。` 如技能未出现，重启 Codex。其他客户端可点击 **Show bundled skill**，将整个文件夹复制到对应技能目录。[配置、更新和移除](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#optional-agent-skill)。
 
-如果 `doctor` 成功而 `list` 返回 `ACCESS_DENIED`，请检查 Agent 是否有权访问 Unity 所在的 Windows 桌面会话。修改 PATH 无法解决这个权限问题。
+在 Windows 上，如果 `doctor` 成功而 `list` 返回 `ACCESS_DENIED`，请检查 Agent 是否有权访问 Unity 所在的 Windows 桌面会话。修改 PATH 无法解决这个权限问题。
 
 ## 从源码构建 Apple Silicon 工具
 

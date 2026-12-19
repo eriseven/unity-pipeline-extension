@@ -105,7 +105,7 @@ After the host tests and access checks succeed, open a clean SampleScene in this
 
 For a channel requiring Developer ID, use `-SigningIdentity` on the full build with a Developer ID Application identity, complete Apple notarization, and verify the downloaded artifacts. Update the installer and package documentation to reflect that build. Repackage, recalculate hashes and repeat acceptance tests after changing the executable. Only describe a build as notarized after verifying it.
 
-The [M5 release checklist](windows-release-acceptance.md) tracks the exact combined archive. Windows passed for the 0.4.0-preview.1 candidate. Its Apple Silicon run is pending. Preserve the archive bytes across machines, including the Windows-built tar headers.
+The [M5 release checklist](windows-release-acceptance.md) tracks the exact combined archive. Windows x64 and Apple Silicon passed with the same 0.4.0-preview.1 tarball. Preserve the archive bytes across machines, including the Windows-built tar headers.
 
 For the [M5 handoff](macos-m5-handoff.md), use a fresh Git checkout. Two generated Windows files have explicit CRLF checkout rules so their bytes match the Windows ZIP and tgz even on Mac. A previous checkout can retain LF for unchanged files after a pull. The handoff script verifies the original transfer and archives before any interactive tests. Pass the verified Mac binary to `Test-UpeMacHost.ps1 -ReleaseExe` to test rejection of the live fixture with the actual candidate.
 
@@ -114,8 +114,9 @@ For the [M5 handoff](macos-m5-handoff.md), use a fresh Git checkout. Two generat
 1. Update the semantic version in the package manifest and add a dated entry to its changelog. Keep the two pairs of READMEs, sample instructions and supported Editor matrix in sync. Preserve old validation records.
 2. Build a fresh tarball. Test this exact file in both labs. Verify that the package includes the MIT license and only the approved executables in `Tools~/win-x64` and `Tools~/osx-arm64`. Exclude the host, build tools and test marker.
 3. Commit the source, metadata, scripts, docs and relevant host lockfile changes. Keep generated outputs in the ignored `dist/` directory.
-4. For direct UPM distribution, provide the tested `.tgz` and `SHA256SUMS`. For a tagged release on [eriseven/unity-pipeline-extension](https://github.com/eriseven/unity-pipeline-extension), push an annotated version tag after approval. Replace `#main` in the [Git installation URL](../README.md#install) with the published tag and verify it in a clean consumer project. Keep `?path=/Packages/com.eriseven.unity-pipeline-extension` before the revision.
-5. For a private scoped registry, configure the registry and `com.eriseven` scope in the consuming project. Publish only the verified package to the intended registry. Check the resolved source and version in the consumer's lockfile. The local build scripts do not publish to a registry, create tags or upload releases.
+4. For direct UPM distribution, provide the tested `.tgz` and `SHA256SUMS`. For a tagged release on [eriseven/unity-pipeline-extension](https://github.com/eriseven/unity-pipeline-extension), push an annotated version tag after approval. Pin the [Git installation URL](../README.md#install) to that tag and verify it in a clean consumer project. Keep `?path=/Packages/com.eriseven.unity-pipeline-extension` before the revision.
+5. Stage the accepted tarball, Windows ZIP and Apple Silicon tar.gz without repacking. Generate a separate `SHA256SUMS` for these three downloads. Keep the original handoff checksums intact. Upload the four files to a draft release, verify the assets and mark preview versions as prereleases. Download and check the published files.
+6. For a private scoped registry, configure the registry and `com.eriseven` scope in the consuming project. Publish only the verified package to the intended registry. Check the resolved source and version in the consumer's lockfile. The local build scripts do not publish to a registry, create tags or upload releases.
 
 ## Optional Windows utility
 

@@ -1,11 +1,13 @@
 # M5　Windows x64 回归与最终组合包验收
 
-**2026-12-19 · 双平台 M5 通过，Windows x64 与 Apple Silicon 的开源预览候选已就绪。** 本轮候选为 `dist/windows-m5` 下的 `0.4.0-preview.1`，未发布。完整命令、哈希和限制见[验证记录](validation.md)。两端结论仅适用于已验证的候选文件。
+**2026-12-19 · 双平台 M5 通过，Windows x64 与 Apple Silicon 的开源预览候选已就绪。** 本轮使用 `dist/windows-m5` 下的原始组合包。[GitHub 预览版](https://github.com/eriseven/unity-pipeline-extension/releases/tag/v0.4.0-preview.1) 随附两端独立工具和三份归档的统一校验清单。完整命令、哈希和限制见[验证记录](validation.md)。两端结论仅适用于已验证的候选文件。
 
 | 文件 | SHA-256 |
 |---|---|
 | `com.eriseven.unity-pipeline-extension-0.4.0-preview.1.tgz` | `F4F05A66BA9AA7D4C2ACCEA485BFD375817DB0FEEE4DEB6D904A2B178118B7A8` |
 | `unity-dialog-win-x64.zip` | `E17AAFEEA6BEFF9F254779D37953B476722234B2E9B13C66937AAA999F43DA8A` |
+| `unity-dialog-osx-arm64.tar.gz` | `C9529A387C8732DC9C61514BDDA38AE6AE72C3A7B44A6B2079013626A5BF73BE` |
+| GitHub `SHA256SUMS`（三份归档，保留 Windows 交接清单原件） | `74B10CEC3FBA6E8F11414DAF3FA02015C4149C6EC5C4CCC221B5B8F2228E2524` |
 
 Windows 上的 Unity 2022.3.62f3 和 6000.6.9f1 各通过 18 项交互式 EditMode、Editor、Extended、安装器、Greeting 示例和 Windows Player 构建。ZIP 解压版和安装版各在两台编辑器实例中通过 5 个真实应答分支与 D04、D08。Agent 自动选择技能未验证。基线 `2bfc675` 的旧 Windows 0.3.0 已替换，Mac 可执行文件与 r4 哈希相同。
 

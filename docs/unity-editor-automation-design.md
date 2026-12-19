@@ -1,6 +1,6 @@
 # Unity Editor 窗口与弹窗自动化设计
 
-> **状态**　v1 · Windows A–C 已验收 · macOS arm64 M0–M4 本机验收通过，M5 发行验收待完成 · 2026-12-19
+> **状态**　v1 · Windows A–C 已验收 · macOS arm64 M0–M4 本机验收通过，M5 双平台预览版验收通过 · 2026-12-19
 >
 > **阶段 D 基线**　Unity 6000.6.9f1 arm64 · Unity CLI 1.4.0 · com.unity.pipeline 1.1.0
 >
@@ -433,7 +433,7 @@ flowchart TD
 
 **D · macOS arm64。** RW 已通过。只为 Apple Silicon 开发和验证。Intel Mac 缺少测试设备，本轮不构建、不分发、不列为待验收项。
 
-[阶段 D 开发计划](macos-arm64-plan.md) 将原 M1 拆为 M0–M2，V2 对应 M3，RM 分为 M4 安装打包与 M5 发布验收。M0–M4 本机开发已完成。[M5 Windows 回归与最终组合包验收](windows-release-acceptance.md) 单独跟踪，通过后才可声明发布就绪。额外版本对照 M6 单独排期。
+[阶段 D 开发计划](macos-arm64-plan.md) 将原 M1 拆为 M0–M2，V2 对应 M3，RM 分为 M4 安装打包与 M5 发布验收。M0–M4 本机开发已完成。[M5 Windows 回归与最终组合包验收](windows-release-acceptance.md) 已通过，结论限于 0.4.0-preview.1 预览版。额外版本对照 M6 单独排期。
 
 ### 6.2 Agent 收尾与阻塞处理
 
@@ -595,8 +595,8 @@ flowchart TD
 
 | 环境 | 验收范围 | 现有证据 |
 |---|---|---|
-| Windows x64 · 6000.6.9f1 | A–C 唯一必测基线。D04 只验证遇到未知阻塞时不误写、有界返回和恢复。D01–D03 使用真实 Unity，D05–D07 允许用可控宿主构造故障，D08 用真实编译或域重载 | 已验证 0.1.0，见 [RW 验收记录](validation.md) |
-| macOS arm64 · 6000.6.9f1 | 阶段 D 唯一 Mac 基线。验证第 7.1 节、D01–D08、独立弹窗与 Sheet、辅助功能权限、安装升级与签名 | [0.4.0-preview.1 r4 本机记录](validation.md) 已通过交互式 Editor 19/19 和安装升级。相同原生工具在 r3 已通过 D01–D08。默认开源版保留 Ad Hoc 签名和 SHA-256 校验。Developer ID 签名及公证可选，Windows 实机回归仍为发布必测项 |
+| Windows x64 · 6000.6.9f1 | A–C 唯一必测基线。D04 只验证遇到未知阻塞时不误写、有界返回和恢复。D01–D03 使用真实 Unity，D05–D07 允许用可控宿主构造故障，D08 用真实编译或域重载 | [M5 实测](validation.md) 通过，Windows 两个 Unity 版本各完成 18 项 EditMode 和原生弹窗回归 |
+| macOS arm64 · 6000.6.9f1 | 阶段 D 唯一 Mac 基线。验证第 7.1 节、D01–D08、独立弹窗与 Sheet、辅助功能权限、安装升级与签名 | [M5 实测](validation.md) 通过，交互式 EditMode 20/20，包内工具和升级安装版各通过 5 个真实应答分支。采用 Ad Hoc 签名和 SHA-256 校验，未经 Apple 公证 |
 
 兼容性对照不阻塞上述基线。单独记录 6000.7 的模态事件与元素截图、Unity 7 的官方应答、2021 / 2022 的独立 CLI 适配结果。没有对应实测证据时不宣称支持。不得为补齐这些记录升级当前工程。
 
