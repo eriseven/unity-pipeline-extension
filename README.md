@@ -21,7 +21,7 @@ In **Window → Package Manager**, click **+** and choose one installation metho
 
 | Source | What to select |
 | --- | --- |
-| Tarball | Install from tarball and select `com.eriseven.unity-pipeline-extension-0.3.0.tgz`. [Build it locally](#build-the-upm-package) if needed. |
+| Tarball | Install from tarball and select `com.eriseven.unity-pipeline-extension-0.4.0-preview.1.tgz`. [Build it locally](#build-the-upm-package) if needed. |
 | Local checkout | Install from disk and select [the package manifest](Packages/com.eriseven.unity-pipeline-extension/package.json). This links the source directory. |
 | GitHub | Install from Git URL and paste the URL below to use the [main branch](https://github.com/eriseven/unity-pipeline-extension/tree/main). For a reproducible install, replace `main` with a full commit SHA. |
 
@@ -51,6 +51,14 @@ For a reproducible write, import **Greeting Window** under the package's **Sampl
 
 A dispatched event may still need a business-state check. Read the result before retrying.
 
+## Apple Silicon preview
+
+Tested locally on native arm64 Unity 6000.6.9f1 with Pipeline 1.1.0 and CLI 1.4.0. The preview handled standard question, save and reload prompts with Accessibility permission. The open-source build uses an ad hoc signature without Apple notarization. Intel and Rosetta are outside this preview.
+
+**First launch on macOS.** If macOS cannot verify the developer or check for malware, confirm the download source and compare its SHA-256 with a trusted release checksum. Only then consider **System Settings → Privacy & Security → Open Anyway** after the first blocked launch. Confirm and rerun the command. Stop on damage, malware or a checksum mismatch. See [Apple’s guidance](https://support.apple.com/en-us/102445).
+
+Choose **Window → Unity Pipeline Extension → Unity Dialog → Install**, then paste **Copy command** into Terminal. On `ACCESS_DENIED`, review the calling app in **System Settings → Privacy & Security → Accessibility**. See the [Mac setup and removal guide](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#unity-dialog-on-apple-silicon).
+
 ## Unity Dialog on Windows
 
 The package includes a self-contained Windows x64 executable for [native message boxes](Tools/UnityDialog/README.md). Before a dialog blocks the Editor, open **Window → Unity Pipeline Extension → Unity Dialog**. Click **Install**, then **Copy command** and paste into PowerShell to run the health check. This menu works without Pipeline.
@@ -61,6 +69,10 @@ The installer verifies SHA-256 and copies the tool to `%LOCALAPPDATA%\UnityPipel
 
 Click **Install skill** in the same window to install the [unity-dialog skill](Packages/com.eriseven.unity-pipeline-extension/Skills~/unity-dialog/SKILL.md) for your Windows user. It locates the EXE without PATH. Try `$unity-dialog Check this Unity project for blocking dialogs without clicking anything.` For other agents, use **Show bundled skill** and copy the folder to the client's skills directory. [Setup, updates and removal](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#optional-agent-skill).
 
+## Build the Apple Silicon tool from source
+
+To build the Mac tool from reviewed source, install PowerShell 7 and the .NET 10 SDK and run `pwsh -NoProfile -File Tools/Update-UpeDialog.ps1` at the repository root. This updates the bundled Mac tool and its checksum before packaging.
+
 ## Build the UPM package
 
 From the repository root with PowerShell 7, npm and tar available, run
@@ -69,7 +81,7 @@ From the repository root with PowerShell 7, npm and tar available, run
 ./Tools/Publish-Upe.ps1 -PackageOnly
 ```
 
-This creates the tarball and `SHA256SUMS` in `dist/0.3.0/`. It verifies the bundled executable, metadata and archive contents, needs no .NET SDK, and uploads nothing. For another build, pass a fresh `-BuildName`.
+This creates the tarball and `SHA256SUMS` in `dist/0.4.0-preview.1/`. It verifies both bundled executables, metadata and archive contents, needs no .NET SDK, and uploads nothing. For another build, pass a fresh `-BuildName`.
 
 ## Repository guide
 

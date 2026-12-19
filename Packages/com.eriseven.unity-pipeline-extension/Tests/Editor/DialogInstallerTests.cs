@@ -1,7 +1,10 @@
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
 using System;
 using System.IO;
 using NUnit.Framework;
+#if UNITY_EDITOR_OSX
+using UnityEngine.UIElements;
+#endif
 
 namespace Upe.Tests
 {
@@ -24,6 +27,23 @@ namespace Upe.Tests
             File.WriteAllText(installer.Source + ".sha256", DialogInstaller.Digest(installer.Source));
         }
 
+#if UNITY_EDITOR_OSX
+        [TestCase(true)]
+        [TestCase(false)]
+        public void MacGuideSeparatesFirstLaunchFromAccessibility(bool chinese)
+        {
+            var guide = DialogSetupWindow.MacSecurityGuide(chinese);
+            var warning = guide.Q<Label>("mac-integrity").text;
+            StringAssert.Contains("SHA-256", warning);
+            StringAssert.Contains(chinese ? "停止运行" : "Stop", warning);
+            StringAssert.Contains(chinese ? "仍要打开" : "Open Anyway", guide.Q<Label>("mac-gatekeeper").text);
+            var access = guide.Q<Label>("mac-accessibility").text;
+            StringAssert.Contains("ACCESS_DENIED", access);
+            StringAssert.Contains(chinese ? "辅助功能" : "Accessibility", access);
+            Assert.AreEqual(chinese ? "English" : "简体中文", guide.Q<Button>("mac-security-language").text);
+        }
+#endif
+
         [TearDown]
         public void TearDown() => Directory.Delete(temp, true);
 
@@ -34,7 +54,12 @@ namespace Upe.Tests
             Assert.IsNull(installer.InstalledDigest());
             installer.Install(first, null);
             Assert.AreEqual(first, installer.InstalledDigest());
+#if UNITY_EDITOR_OSX
+            StringAssert.Contains("User'\\''s Tools", installer.DoctorCommand);
+            Assert.IsTrue(installer.Executable);
+#else
             StringAssert.Contains("User''s Tools", installer.DoctorCommand);
+#endif
             Assert.Throws<IOException>(() => installer.Install(first, null));
             WriteBundle("version 2");
             var second = installer.CheckBundle();
@@ -82,6 +107,11 @@ namespace Upe.Tests
             var hash = test.CheckBundle();
             test.Install(hash, null);
             Assert.AreEqual(hash, test.InstalledDigest());
+            Assert.IsTrue(test.Executable);
+#if UNITY_EDITOR_OSX
+            StringAssert.EndsWith("/Library/Application Support/UnityPipelineExtension/bin/unity-dialog", package.Destination);
+            StringAssert.EndsWith("/Tools~/osx-arm64/unity-dialog", package.Source);
+#endif
         }
     }
 }

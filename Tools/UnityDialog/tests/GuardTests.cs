@@ -10,15 +10,20 @@ public class GuardTests : IDisposable
         internal int Calls;
         internal bool Timeout;
         internal bool TimeoutAfterClose;
+        internal bool LostAccess;
+        internal bool Followup;
+        internal bool PrecheckFailed;
         internal Dialog[] Items = [Sample("one")];
         internal static Dialog Sample(string id) => new(id, "parent", "Probe", "Question",
             [new("b0", "Cancel", true), new("b1", "Reload", true)], true);
-        public Dialog[] Inspect(Target target) => Items;
+        public Dialog[] Inspect(Target target) =>
+            LostAccess && Calls > 0 ? throw new Fault(4, "ACCESS_DENIED") : Items;
         public void Press(ValidatedAction action)
         {
+            if (PrecheckFailed) throw new Fault(3, "PRECHECK_FAILED");
             Interlocked.Increment(ref Calls);
             if (Timeout) throw new TimeoutException();
-            Items = [];
+            Items = Followup ? [Sample("second")] : [];
             if (TimeoutAfterClose) throw new TimeoutException();
         }
     }
@@ -112,6 +117,46 @@ public class GuardTests : IDisposable
         Assert.Throws<Fault>(() => Answer(token, "missing"));
         Assert.Equal(0, fake.Calls);
         Controller().Answer(target, token, null, "Reload", true);
+        Assert.Equal(1, fake.Calls);
+    }
+
+    [Fact]
+    public void ReadFailureAfterPressIsNotProofOfClosure()
+    {
+        fake.LostAccess = true;
+        var fault = Assert.Throws<Fault>(() => Answer(Token()));
+        Assert.Equal("UNKNOWN_OUTCOME", fault.Code);
+        Assert.Null(fault.Dispatched);
+        Assert.Equal(1, fake.Calls);
+    }
+
+    [Fact]
+    public void FollowupIsReturnedWithoutPressingAgain()
+    {
+        fake.Followup = true;
+        var next = Controller().Answer(target, Token(), "b0", null, false);
+        Assert.Equal("second", next?.Identity);
+        Assert.NotEmpty(next!.DialogId);
+        Assert.Equal(1, fake.Calls);
+    }
+
+    [Fact]
+    public void ProviderRecheckCanRefuseWithoutDispatch()
+    {
+        fake.PrecheckFailed = true;
+        var fault = Assert.Throws<Fault>(() => Answer(Token()));
+        Assert.Equal("PRECHECK_FAILED", fault.Code);
+        Assert.False(fault.Dispatched);
+        Assert.Equal(0, fake.Calls);
+    }
+
+    [Fact]
+    public void LateObservationDoesNotVerifyClosure()
+    {
+        var token = Token();
+        var controller = new Controller(fake, folder, () => now, _ => now += 5001);
+        var fault = Assert.Throws<Fault>(() => controller.Answer(target, token, "b0", null, false));
+        Assert.Equal("UNKNOWN_OUTCOME", fault.Code);
         Assert.Equal(1, fake.Calls);
     }
 }

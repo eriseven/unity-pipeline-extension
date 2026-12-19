@@ -1,15 +1,37 @@
 ---
 name: unity-dialog
-description: Locate and use unity-dialog.exe on Windows to inspect native Unity Editor message boxes, diagnose blocked_by_dialog or a stalled Unity CLI request, and respond to a specific authorized prompt. Use for Unity 原生弹窗、保存或重载确认框. For ordinary Editor windows use Unity Pipeline or upe.* instead.
+description: Locate and use unity-dialog on Windows x64 or Apple Silicon to inspect native Unity Editor message boxes, diagnose blocked_by_dialog or a stalled Unity CLI request, and respond to a specific authorized prompt. Use for Unity 原生弹窗、保存或重载确认框. For ordinary Editor windows use Unity Pipeline or upe.* instead.
 ---
 
 # Unity Dialog
 
-Use this standalone Windows x64 tool in the same interactive user session as the target Unity Editor. A native modal can block Pipeline. Keep track of the original operation and job ID. Avoid resubmitting that operation while diagnosing it.
+Use this standalone tool in the same interactive user session as the target Unity Editor. A native modal can block Pipeline. Keep track of the original operation and job ID. Avoid resubmitting that operation while diagnosing it.
 
 ## Locate the tool without PATH
 
-Use a trusted absolute path supplied by the user if given. Otherwise use the per-user location below. In PowerShell, invoke the EXE with `&` even if its path contains spaces.
+Prefer a trusted absolute path supplied by the user. Otherwise use the matching per-user location. Do not search for arbitrary executables.
+
+### Apple Silicon (zsh)
+
+The default build is ad hoc signed without Apple notarization. If Gatekeeper blocks launch, stop and direct the user to the installer’s macOS security guide. Never approve a security exception for the user. If the checksum differs or macOS reports malware or damage, do not run the file.
+
+```sh
+dialog="$HOME/Library/Application Support/UnityPipelineExtension/bin/unity-dialog"
+test -x "$dialog" && "$dialog" doctor --json
+```
+
+Check that doctor exits 0 with status ok, interactive true, backend macos-ax, architecture Arm64 and access granted. For ACCESS_DENIED stop, report the caller and direct the user to System Settings → Privacy & Security → Accessibility. Never grant access, bypass signing checks or change security settings. If the file is missing or not executable, use the Unity Dialog installer below. Recheck after upgrades.
+
+Use these zsh equivalents for the steps below, one at a time. Set the project or PID explicitly. Inspect current IDs and obtain authorization before the last command. Never run the block as a script.
+
+- List with `"$dialog" list --project-path "$PWD" --json`.
+- Wait with `"$dialog" wait --pid "$editorPid" --timeout 10 --json`.
+- Inspect with `"$dialog" inspect "$dialogId" --pid "$editorPid" --json`.
+- Only for an authorized choice, use `"$dialog" answer "$dialogId" --pid "$editorPid" --button-id "$buttonId" --json`. Apply the risk and recovery rules below.
+
+### Windows x64 (PowerShell)
+
+Invoke the EXE with `&` even if its path contains spaces.
 
 ```powershell
 $roots = @([Environment]::GetFolderPath('LocalApplicationData'))

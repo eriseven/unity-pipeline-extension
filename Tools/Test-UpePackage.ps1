@@ -15,9 +15,15 @@ $version = [regex]::Escape($manifest.version)
 if (!(Select-String -LiteralPath "$Package/CHANGELOG.md" -Pattern "^## \[$version\] -" -Quiet)) {
     throw 'Missing changelog entry for current version.'
 }
-$payload = 'Tools~/win-x64/unity-dialog.exe'
-$bundleFiles = @($payload, "$payload.sha256", 'Tools~/win-x64/ThirdPartyNotices.txt',
-    'Skills~/unity-dialog/SKILL.md')
+$payloads = @('Tools~/win-x64/unity-dialog.exe', 'Tools~/osx-arm64/unity-dialog')
+$bundleFiles = @('Skills~/unity-dialog/SKILL.md')
+foreach ($payload in $payloads) {
+    $notice = (Split-Path $payload -Parent).Replace('\','/') + '/ThirdPartyNotices.txt'
+    $bundleFiles += @($payload, "$payload.sha256", $notice)
+    if (!(Select-String -LiteralPath "$Package/$notice" -Pattern '^Microsoft\.NETCore\.App\.Runtime\.' -Quiet)) {
+        throw "Runtime notices missing in $notice"
+    }
+}
 $expected = $bundleFiles + @('package.json','README.md','README.zh-CN.md','CHANGELOG.md','LICENSE.md',
     'Editor/Core/Upe.Core.asmdef','Editor/Commands/Upe.Commands.asmdef','Tests/Editor/Upe.Tests.asmdef',
     'Documentation~/index.md')
@@ -32,7 +38,7 @@ foreach ($path in $samplePaths) {
 $guids = @{}
 $files = foreach ($entry in Get-ChildItem -LiteralPath $Package -Recurse) {
     $path = [IO.Path]::GetRelativePath($Package, $entry.FullName).Replace('\','/')
-    if ($entry.PSIsContainer -and $path -cin 'Tools~','Tools~/win-x64','Skills~','Skills~/unity-dialog') { continue }
+    if ($entry.PSIsContainer -and $path -cin 'Tools~','Tools~/win-x64','Tools~/osx-arm64','Skills~','Skills~/unity-dialog') { continue }
     if ($path -cin $bundleFiles -and !$entry.PSIsContainer) {
         "package/$path"
         continue
@@ -58,9 +64,13 @@ $files = foreach ($entry in Get-ChildItem -LiteralPath $Package -Recurse) {
 foreach ($path in $expected) {
     if ("package/$path" -cnotin $files) { throw "Missing $path" }
 }
-$digest = (Get-Content -LiteralPath "$Package/$payload.sha256" -Raw).Trim()
-if ($digest -cne (Get-FileHash -LiteralPath "$Package/$payload" -Algorithm SHA256).Hash) {
-    throw 'Bundled unity-dialog.exe failed SHA-256 verification.'
+$digests = @{}
+foreach ($payload in $payloads) {
+    $digest = (Get-Content -LiteralPath "$Package/$payload.sha256" -Raw).Trim()
+    if ($digest -cne (Get-FileHash -LiteralPath "$Package/$payload" -Algorithm SHA256).Hash) {
+        throw "Bundled $payload failed SHA-256 verification."
+    }
+    $digests[$payload] = $digest
 }
 foreach ($asmdef in Get-ChildItem -LiteralPath $Package -Filter '*.asmdef' -Recurse) {
     $definition = Get-Content $asmdef.FullName -Raw | ConvertFrom-Json
@@ -75,21 +85,24 @@ if ($Archive) {
     if ($LASTEXITCODE -or $packed.name -cne $manifest.name -or $packed.version -cne $manifest.version) {
         throw 'Archive manifest mismatch.'
     }
-    # Read the binary stream directly. PowerShell text pipelines can corrupt native output.
-    $start = [Diagnostics.ProcessStartInfo]::new('tar')
-    $start.UseShellExecute = $false
-    $start.RedirectStandardOutput = $true
-    $start.CreateNoWindow = $true
-    foreach ($arg in '-xOf', (Resolve-Path -LiteralPath $Archive).Path, "package/$payload") {
-        $start.ArgumentList.Add($arg)
+    foreach ($payload in $payloads) {
+        $digest = $digests[$payload]
+        # Read the binary stream directly. PowerShell text pipelines can corrupt native output.
+        $start = [Diagnostics.ProcessStartInfo]::new('tar')
+        $start.UseShellExecute = $false
+        $start.RedirectStandardOutput = $true
+        $start.CreateNoWindow = $true
+        foreach ($arg in '-xOf', (Resolve-Path -LiteralPath $Archive).Path, "package/$payload") {
+            $start.ArgumentList.Add($arg)
+        }
+        $reader = [Diagnostics.Process]::Start($start)
+        try {
+            $actualDigest = (Get-FileHash -InputStream $reader.StandardOutput.BaseStream -Algorithm SHA256).Hash
+            $reader.WaitForExit()
+            if ($reader.ExitCode -or $actualDigest -cne $digest) { throw 'Archive executable mismatch.' }
+        } finally { $reader.Dispose() }
+        $packedDigest = tar -xOf $Archive "package/$payload.sha256"
+        if ($LASTEXITCODE -or $packedDigest -cne $digest) { throw 'Archive checksum mismatch.' }
     }
-    $reader = [Diagnostics.Process]::Start($start)
-    try {
-        $actualDigest = (Get-FileHash -InputStream $reader.StandardOutput.BaseStream -Algorithm SHA256).Hash
-        $reader.WaitForExit()
-        if ($reader.ExitCode -or $actualDigest -cne $digest) { throw 'Archive executable mismatch.' }
-    } finally { $reader.Dispose() }
-    $packedDigest = tar -xOf $Archive "package/$payload.sha256"
-    if ($LASTEXITCODE -or $packedDigest -cne $digest) { throw 'Archive checksum mismatch.' }
 }
 Write-Output "PASS $($manifest.name)@$($manifest.version) ($($files.Count) files, $($guids.Count) GUIDs)"

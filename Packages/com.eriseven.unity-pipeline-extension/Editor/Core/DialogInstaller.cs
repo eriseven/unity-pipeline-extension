@@ -1,14 +1,31 @@
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
 using System;
 using System.IO;
 using System.Security.Cryptography;
+using System.Runtime.InteropServices;
 using UnityEditor.PackageManager;
 
 namespace Upe
 {
     internal sealed class DialogInstaller
     {
+#if UNITY_EDITOR_OSX
+        internal const string FileName = "unity-dialog";
+        internal const string PlatformName = "macOS Apple Silicon";
+        internal const string RevealLabel = "Show in Finder";
+        internal const string Shell = "Terminal";
+        [DllImport("libc", SetLastError = true)]
+        private static extern int chmod(string path, ushort mode);
+        [DllImport("libc", SetLastError = true)]
+        private static extern int access(string path, int mode);
+        internal bool Executable => access(Destination, 1) == 0;
+#else
         internal const string FileName = "unity-dialog.exe";
+        internal const string PlatformName = "Windows x64";
+        internal const string RevealLabel = "Show in Explorer";
+        internal const string Shell = "PowerShell";
+        internal bool Executable => File.Exists(Destination);
+#endif
         internal readonly string Source;
         internal readonly string Destination;
 
@@ -21,10 +38,20 @@ namespace Upe
 
         internal static DialogInstaller ForCurrentUser()
         {
+#if UNITY_EDITOR_OSX
+            if (RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
+                throw new PlatformNotSupportedException("Unity Dialog requires a native Apple Silicon Editor.");
+            var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (string.IsNullOrEmpty(profile) || !Path.IsPathRooted(profile))
+                throw new InvalidOperationException("The user profile is unavailable.");
+            return new DialogInstaller(Path.Combine(PackageRoot(), "Tools~", "osx-arm64"),
+                Path.Combine(profile, "Library", "Application Support", "UnityPipelineExtension", "bin"));
+#else
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             if (string.IsNullOrEmpty(local)) throw new InvalidOperationException("Local AppData is unavailable.");
             return new DialogInstaller(Path.Combine(PackageRoot(), "Tools~", "win-x64"),
                 Path.Combine(local, "UnityPipelineExtension", "bin"));
+#endif
         }
 
         internal static DialogInstaller ForAgentSkill(string profile)
@@ -74,6 +101,12 @@ namespace Upe
                 File.Copy(Source, temp);
                 if (Digest(temp) != expected)
                     throw new InvalidDataException("Copy failed SHA-256 verification. No changes made.");
+#if UNITY_EDITOR_OSX
+                // UPM archives may drop the source execute bit. Set 0700 on the
+                // verified temporary tool only, before replacing any old version.
+                if (Path.GetFileName(Destination) == FileName && (chmod(temp, 448) != 0 || access(temp, 1) != 0))
+                    throw new IOException("Cannot enable execution. The installed tool has not changed.");
+#endif
                 if (previous == null)
                     File.Move(temp, Destination);
                 else
@@ -89,7 +122,11 @@ namespace Upe
             }
         }
 
+#if UNITY_EDITOR_OSX
+        internal string DoctorCommand => "'" + Destination.Replace("'", "'\\''") + "' doctor --json";
+#else
         internal string DoctorCommand => "& '" + Destination.Replace("'", "''") + "' doctor --json";
+#endif
     }
 }
 #endif

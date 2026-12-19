@@ -1,8 +1,18 @@
 param([string]$Project = "$PSScriptRoot/../Library/UpeLab",
-    [string]$Exe = "$PSScriptRoot/UnityDialog/src/Cli/bin/Debug/net10.0-windows/unity-dialog.exe")
+    [string]$Exe)
 $ErrorActionPreference = 'Stop'
 $projectPath = (Resolve-Path $Project).Path
 if (!(Test-Path "$projectPath/Library/UpeTestLab")) { throw 'Require an isolated lab' }
+if (!$Exe) {
+    $binary = if ($IsMacOS) { 'net10.0/unity-dialog' } else { 'net10.0-windows/unity-dialog.exe' }
+    $Exe = "$PSScriptRoot/UnityDialog/src/Cli/bin/Debug/$binary"
+}
+if ($IsMacOS) {
+    $doctor = & $Exe doctor --json | ConvertFrom-Json
+    if ($LASTEXITCODE -or $doctor.access -ne 'granted' -or $doctor.backend -ne 'macos-ax') {
+        throw "Native tests blocked before creating any dialog: $($doctor.code)"
+    }
+}
 function Invoke-BlockingCheck {
     $raw = unity --json command --project-path $projectPath --caller plugin --skill unity-pipeline @args
     if ($LASTEXITCODE) {throw "Pipeline failed: $raw"}
@@ -41,22 +51,30 @@ foreach ($arg in 'wait','--pid',"$editorPid",'--timeout','10','--json') { $start
 $observer = [Diagnostics.Process]::Start($start)
 $response = $observer.StandardOutput.ReadToEndAsync()
 Start-Sleep -Seconds 2
+if ($observer.HasExited) { throw 'Observer stopped before requesting reload' }
 $null = Invoke-BlockingCheck script eval 'UnityEditor.EditorApplication.delayCall += () => UnityEditor.EditorUtility.RequestScriptReload(); return true;'
 if (!$observer.WaitForExit(15000)) {throw 'Observer timeout'}
 $os = $response.GetAwaiter().GetResult() | ConvertFrom-Json
 Write-Output "D08 exit=$($observer.ExitCode) code=$($os.code) dispatched=$($os.dispatched) count=$($os.dialogs.Count)"
 # The top-level Editor can be temporarily disabled by the reload progress window.
-# An explicit unsupported result is valid only with no actionable dialog and no dispatch.
+# macOS can invalidate AX elements during reload. Accept a stale read only
+# during this interval and require the original Editor session below.
 $noAction = ($observer.ExitCode -eq 6 -and $os.code -eq 'WAIT_TIMEOUT') -or
-    ($observer.ExitCode -eq 5 -and $os.code -eq 'UNSUPPORTED')
-if (!$noAction -or $os.dialogs.Count -or $os.dispatched -ne $false) {throw 'Unexpected dialog during reload'}
+    ($observer.ExitCode -eq 5 -and $os.code -eq 'UNSUPPORTED') -or
+    ($IsMacOS -and $observer.ExitCode -eq 3 -and $os.code -eq 'STALE_TARGET')
+if (!$noAction -or $os.dialogs.Count -or $os.dispatched -ne $false -or $os.verified -ne $false) {
+    throw 'Unexpected dialog during reload'
+}
 $observer.Dispose()
 Start-Sleep -Seconds 2
 unity status --project-path $projectPath --until-ready --timeout 60
 if ($LASTEXITCODE) {throw 'Readiness timeout'}
 $after = Invoke-BlockingCheck editor status
-$post = & $Exe list --pid $editorPid --json | ConvertFrom-Json
-if ($LASTEXITCODE -or $post.dialogs.Count) {throw 'Expected no dialogs after reload'}
+$post = & $Exe list --pid $editorPid --project-path $projectPath --json | ConvertFrom-Json
+if ($LASTEXITCODE -or $post.dialogs.Count -or $post.target.pid -ne $editorPid -or
+    !$pre.target.session -or $post.target.session -ne $pre.target.session) {
+    throw 'Expected original idle Editor session after reload'
+}
 if ($after.status -ne 'ready' -or $after.codeLoadCount -le $before.codeLoadCount) {
     throw 'Domain reload not demonstrated'
 }

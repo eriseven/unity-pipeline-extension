@@ -4,6 +4,28 @@
 
 Run commands from the project directory in PowerShell 7. Use `--project-path` with the intended project if you run them elsewhere. Keep the interactive Editor open. A blocked main thread cannot service requests.
 
+## Unity Dialog on Apple Silicon
+
+For native arm64 Editors only. The default open-source build uses an ad hoc signature and has no Apple notarization. The installer checks that the executable matches the bundled SHA-256. That check alone cannot establish who published the package.
+
+Before a modal appears, choose **Window → Unity Pipeline Extension → Unity Dialog → Install**. The installer checks SHA-256, installs the executable for the current user and sets its execute bit. It does not launch it, change PATH or enable Accessibility. **Show in Finder** selects the copy. Run **Copy command** in Terminal or use zsh from the project root.
+
+```sh
+dialog="$HOME/Library/Application Support/UnityPipelineExtension/bin/unity-dialog"
+"$dialog" doctor --json
+"$dialog" list --project-path "$PWD" --json
+```
+
+**First launch.** If macOS cannot verify the developer or cannot check for malware, confirm the source and compare the archive’s SHA-256 with a checksum obtained from a trusted release channel. If the source is uncertain, the digest differs, or macOS reports damage or malware, stop. Do not remove quarantine or disable system protections.
+
+After a blocked launch of a verified, trusted copy, you can choose **System Settings → Privacy & Security → Open Anyway**, confirm and rerun the command. If the option is unavailable on a managed Mac, consult your administrator. You can also build from reviewed source with PowerShell 7 and the .NET 10 SDK by running `pwsh -NoProfile -File Tools/Update-UpeDialog.ps1` at the repository root. See [Apple’s first-launch instructions](https://support.apple.com/en-us/102445).
+
+**Accessibility.** Check for `macos-ax`, `Arm64`, `interactive: true` and `access: granted`. If denied (exit 4), review the actual calling application under **System Settings → Privacy & Security → Accessibility**. Only the user can grant access. Recheck from the same terminal or agent after changing permissions or replacing a build. Stop if access is still unavailable.
+
+Use `wait` with a positive timeout for a newly appearing alert. It samples the dialog until its identity stabilizes. Use `inspect` to recheck the PID, dialog and enabled button. If a window cannot be uniquely identified, the tool refuses high-risk actions even with `--allow-data-loss`. Respond only once to an explicitly authorized standard message. File pickers, login prompts and custom windows require manual handling. An empty list does not exclude other blocking windows. Never replay an uncertain action.
+
+Use **Refresh** and confirm **Replace** for a changed build or missing execute permission. **Install skill** separately installs `~/.agents/skills/unity-dialog/SKILL.md`. To uninstall, remove only the installed tool and optional skill file via Finder after preserving local edits. Review any Accessibility grant separately. All projects for this user share the installation.
+
 ## Unity Dialog on Windows
 
 On Windows x64, open **Window → Unity Pipeline Extension → Unity Dialog**. The installer works independently of the Pipeline commands. Open it before a modal window blocks the Editor.

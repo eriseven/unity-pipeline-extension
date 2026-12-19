@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md) · [Command reference](Documentation~/index.md) · [Changelog](CHANGELOG.md)
 
-Use Unity CLI to inspect Editor windows, submit UI Toolkit controls and click buttons in IMGUI windows that explicitly support automation. All assemblies are Editor-only. The package includes an optional Windows x64 tool for native dialogs.
+Use Unity CLI to inspect Editor windows, submit UI Toolkit controls and click buttons in IMGUI windows that explicitly support automation. All assemblies are Editor-only. The package includes optional native dialog tools for Windows x64 and Apple Silicon (preview).
 
 ## Install
 
@@ -22,6 +22,14 @@ unity status --project-path .
 unity command --query 'upe\.' --project-path .
 unity --json command upe.window list --project-path .
 ```
+
+## Apple Silicon preview
+
+Tested locally on native arm64 Unity 6000.6.9f1 with Pipeline 1.1.0 and CLI 1.4.0. The preview handled standard question, save and reload prompts with Accessibility permission. The open-source build uses an ad hoc signature without Apple notarization. Intel and Rosetta are outside this preview.
+
+**First launch on macOS.** If macOS cannot verify the developer or check for malware, confirm the download source and compare its SHA-256 with a trusted release checksum. Only then consider **System Settings → Privacy & Security → Open Anyway** after the first blocked launch. Confirm and rerun the command. Stop on damage, malware or a checksum mismatch. See [Apple’s guidance](https://support.apple.com/en-us/102445).
+
+Choose **Window → Unity Pipeline Extension → Unity Dialog → Install**, then paste **Copy command** into Terminal. On `ACCESS_DENIED`, review the calling app in **System Settings → Privacy & Security → Accessibility**. See the [Mac setup and removal guide](Documentation~/index.md#unity-dialog-on-apple-silicon).
 
 ## Install Unity Dialog on Windows
 

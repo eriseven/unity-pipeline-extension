@@ -35,9 +35,13 @@ if ($BackportProject) {
     New-Item -ItemType Directory -Path "$lab/Assets","$lab/ProjectSettings" | Out-Null
     Copy-Item -LiteralPath $version -Destination "$lab/ProjectSettings"
 } else {
-    foreach ($item in 'Assets','ProjectSettings') {
-        Copy-Item -LiteralPath "$root/$item" -Destination "$lab/$item" -Recurse
-    }
+    # The tutorial opens a Readme at startup and its icon may be a Git LFS
+    # pointer. Neither is needed for the disposable scene and window probes.
+    Copy-Item -LiteralPath "$root/ProjectSettings" -Destination "$lab/ProjectSettings" -Recurse
+    New-Item -ItemType Directory -Path "$lab/Assets" | Out-Null
+    Get-ChildItem -LiteralPath "$root/Assets" |
+        Where-Object { $_.Name -notin 'TutorialInfo','TutorialInfo.meta','Readme.asset','Readme.asset.meta' } |
+        Copy-Item -Destination "$lab/Assets" -Recurse
 }
 if ($Archive) {
     Copy-Item -LiteralPath $archivePath -Destination "$lab/Packages/upe.tgz"

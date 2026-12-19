@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "status": "ok",
+  "target": {
+    "pid": 123,
+    "session": "1234"
+  },
+  "backend": "macos-ax",
+  "coverage": "recognized-native-dialogs",
+  "dialogs": [
+    {
+      "dialogId": "example",
+      "kind": "native-message",
+      "title": "Probe",
+      "message": "Close?",
+      "topmost": true,
+      "buttons": [
+        {
+          "buttonId": "b0",
+          "label": "Cancel",
+          "enabled": true,
+          "risk": "normal"
+        }
+      ]
+    }
+  ]
+}

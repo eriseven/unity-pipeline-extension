@@ -21,7 +21,7 @@
 
 | 方式 | 操作 |
 | --- | --- |
-| 本地压缩包 | 从 tarball 安装 `com.eriseven.unity-pipeline-extension-0.3.0.tgz`。也可以[自行打包](#构建-upm-包)。 |
+| 本地压缩包 | 从 tarball 安装 `com.eriseven.unity-pipeline-extension-0.4.0-preview.1.tgz`。也可以[自行打包](#构建-upm-包)。 |
 | 本地源码 | 从磁盘选择[包清单](Packages/com.eriseven.unity-pipeline-extension/package.json)，直接引用源码目录。 |
 | GitHub | 选择从 Git URL 安装，粘贴下方地址即可使用 [main 分支](https://github.com/eriseven/unity-pipeline-extension/tree/main)。如需固定版本，请将 `main` 替换为完整提交 SHA。 |
 
@@ -51,6 +51,14 @@ unity --json command upe.window list --project-path .
 
 `dispatched` 表示事件已经发出。重试前先回读业务状态。
 
+## Apple Silicon 预览版
+
+已在原生 arm64 Unity 6000.6.9f1、Pipeline 1.1.0 和 CLI 1.4.0 上本机验证。授予辅助功能权限后，可处理标准询问、保存和重新加载弹窗。开源版默认使用 Ad Hoc 临时签名，未经 Apple 公证。暂不支持 Intel 或 Rosetta。
+
+**首次运行**　如果 macOS 提示无法验证开发者或无法检查恶意软件，请先确认下载来源可信，并与可信发布渠道提供的 SHA-256 核对。仅在确认无误后，可前往「系统设置 → 隐私与安全性 → 仍要打开」，确认后重新运行命令。若校验不符，或系统提示文件损坏、含恶意软件，请停止运行。参见 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
+
+从 **Window → Unity Pipeline Extension → Unity Dialog** 点击 **Install**，再将 **Copy command** 复制的命令粘贴到终端。若诊断返回 `ACCESS_DENIED`，请按需在系统设置的「隐私与安全性 → 辅助功能」检查实际调用程序的权限。参见[安装、检查与卸载](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#unity-dialog-on-apple-silicon)。
+
 ## 安装 Windows 原生弹窗工具
 
 包内附带 Windows x64 单文件版 [Unity Dialog](Tools/UnityDialog/README.zh-CN.md)。请在弹窗阻塞编辑器之前打开 **Window → Unity Pipeline Extension → Unity Dialog**，点击 **Install**，再点击 **Copy command** 并将命令粘贴到 PowerShell 检查运行环境。此菜单不依赖 Pipeline。
@@ -63,6 +71,10 @@ unity --json command upe.window list --project-path .
 
 如果 `doctor` 成功而 `list` 返回 `ACCESS_DENIED`，请检查 Agent 是否有权访问 Unity 所在的 Windows 桌面会话。修改 PATH 无法解决这个权限问题。
 
+## 从源码构建 Apple Silicon 工具
+
+如需自行构建 Mac 工具，请先核对源码，安装 PowerShell 7 和 .NET 10 SDK，在仓库根目录执行 `pwsh -NoProfile -File Tools/Update-UpeDialog.ps1`。脚本会更新包内的 Mac 工具和校验值，再按下节打包。
+
 ## 构建 UPM 包
 
 准备 PowerShell 7、npm 和 tar，在仓库根目录执行
@@ -71,7 +83,7 @@ unity --json command upe.window list --project-path .
 ./Tools/Publish-Upe.ps1 -PackageOnly
 ```
 
-脚本会校验内置 EXE、元数据和压缩包清单，在 `dist/0.3.0/` 生成安装包和 `SHA256SUMS`。无需 .NET SDK，构建过程不会上传文件。重复打包时用 `-BuildName` 指定新的输出目录名。
+脚本会校验两平台工具、元数据和压缩包清单，在 `dist/0.4.0-preview.1/` 生成安装包和 `SHA256SUMS`。无需 .NET SDK，构建过程不会上传文件。重复打包时用 `-BuildName` 指定新的输出目录名。
 
 ## 仓库导航
 

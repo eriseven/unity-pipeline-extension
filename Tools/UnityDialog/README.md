@@ -2,7 +2,9 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Extension](../../README.md) · [Validation history](../../docs/validation.md)
 
-This optional process inspects recognized native Unity message boxes in your Windows session. It can work while a modal dialog blocks Pipeline. The UPM package includes a Windows x64 self-contained EXE. There is no macOS backend.
+Optional standalone tool for standard native Unity Editor message boxes in the same user session. Windows x64 uses UIA. The Apple Silicon AX preview was tested locally with native Unity dialogs. The default build uses an ad hoc signature without Apple notarization. Build from reviewed source on Apple Silicon with PowerShell 7 and the .NET 10 SDK using `pwsh -NoProfile -File Tools/Update-UpeDialog.ps1` from the repository root. See [Mac setup](../../Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#unity-dialog-on-apple-silicon).
+
+## Windows x64 setup
 
 Open **Window → Unity Pipeline Extension → Unity Dialog** and click **Install**. Use **Copy command** for an absolute PowerShell command. The standalone ZIP also contains the same single executable. Keep its notices for redistribution.
 

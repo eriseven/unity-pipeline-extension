@@ -1,12 +1,12 @@
 # Unity Editor 窗口与弹窗自动化设计
 
-> **状态**　v1 · Windows A–C 已验收 · macOS D 未开始 · 2026-12-17
+> **状态**　v1 · Windows A–C 已验收 · macOS arm64 M0–M4 本机验收通过，M5 发行验收待完成 · 2026-12-19
 >
-> **基线**　Unity 6000.6.9f1 · Unity CLI 1.3.0 · com.unity.pipeline 1.1.0
+> **阶段 D 基线**　Unity 6000.6.9f1 arm64 · Unity CLI 1.4.0 · com.unity.pipeline 1.1.0
 >
-> **交付物**　仅在 Editor 加载的 UPM 包和独立运行的 Windows x64 CLI。安装与复验见 [使用说明](../README.md)，验收证据见 [验证记录](validation.md)。
+> **0.3.0 已交付**　仅在 Editor 加载的 UPM 包和独立运行的 Windows x64 CLI。安装与复验见 [使用说明](../README.md)，验收证据见 [验证记录](validation.md)。
 
-**开发入口**　首次开发从第 6 节 T0 开始。编写 Editor 命令看第 3 节，开发原生 CLI 看第 4 节。两端均遵循第 5 节的重试规则，按第 7 节验收。依次完成 A 同名窗口操作、B Windows 原生弹窗、C Windows 交付、D macOS 开发与验收。第 6 节定义交付门槛，未验证的环境见第 7.3 节。
+**开发入口**　本轮按 [macOS arm64 开发计划](macos-arm64-plan.md) 和[验证记录](validation.md)继续。编写 Editor 命令看第 3 节，开发原生 CLI 看第 4 节。两端均遵循第 5 节的重试规则，按第 7 节验收。依次完成 A 同名窗口操作、B Windows 原生弹窗、C Windows 交付、D macOS 开发与验收。第 6 节定义交付门槛，未验证的环境见第 7.3 节。
 
 ## 1. 目标与边界
 
@@ -64,13 +64,15 @@ Packages/com.eriseven.unity-pipeline-extension/
   Tests/Editor/                编辑器测试，Probes/ 保存测试窗口与命令
   Samples~/GreetingWindow/     可选导入的示例窗口
   Documentation~/              随包提供的离线手册
-  Tools~/win-x64/             单文件 unity-dialog.exe、SHA-256 和运行时许可说明
+  Tools~/win-x64/              单文件 unity-dialog.exe、SHA-256 和运行时许可说明
+  Tools~/osx-arm64/            阶段 D 预览版 unity-dialog、SHA-256 和运行时许可说明
+  Skills~/unity-dialog/        共用技能和分平台调用说明
 Tools/UnityDialog/
   UnityDialog.slnx
   src/Core/                    目标解析、快照、结果与风险判断
   src/Cli/                     参数、JSON、子进程超时控制
   src/Windows/                 Win32 枚举、UIA、标准按钮备用路径
-  src/MacOS/                   仅阶段 D 创建，含 AX、CoreFoundation 和权限检查
+  src/MacOS/                   AX、CoreFoundation 和权限检查
   tests/                       单元测试与平台原生测试宿主
 contracts/v1/                  JSON Schema、成功与失败样例
 docs/                          设计、支持矩阵、实机验证记录
@@ -212,7 +214,7 @@ flowchart LR
 
 ### 4.1 进程模型
 
-采用 C#、.NET 10、System.CommandLine、System.Text.Json。0.3.0 起发布 `win-x64` 自包含单文件，UPM 包内置同一份 EXE，Windows 编辑器菜单按用户选择复制到本地用户目录。Windows UIA 在独立进程中运行。第 4 节的 macOS 部分仅供阶段 D 实施，届时再创建 `osx-arm64` 和 `osx-x64` 发布目标。
+采用 C#、.NET 10、System.CommandLine、System.Text.Json。0.3.0 起发布 `win-x64` 自包含单文件，UPM 包内置同一份 EXE，Windows 编辑器菜单按用户选择复制到本地用户目录。Windows UIA 在独立进程中运行。阶段 D 仅新增 `osx-arm64` 发布目标，macOS 相关设计均指 Apple Silicon 原生运行环境。
 
 ```mermaid
 flowchart TB
@@ -385,14 +387,14 @@ sequenceDiagram
 
 ## 6. 开发任务与交付顺序
 
-**Windows 已完成 T0 至 RW，后续阶段为 D。** 下表定义各阶段的必做范围。第 2–4 节描述最终架构，不要求一次实现全部接口。沿实线顺序交付。只有上一阶段验收通过，才开始下一阶段。Windows 独立交付后，最后集中开发 macOS。
+**Windows 已完成 T0 至 RW，后续阶段为 D。** 下表定义各阶段的必做范围。第 2–4 节描述最终架构，不要求一次实现全部接口。A–C 的记录保留为 Windows 回归依据。D 的执行顺序、独立检查和发布条件以 [arm64 计划](macos-arm64-plan.md) 为准。
 
 ```mermaid
 flowchart TD
     A["A · T0 → E1 → E2 → E3<br/>同名窗口定向操作"] --> B["B · N1 → W0 → W1 → V1<br/>Windows 保存与重载"]
     B --> C["C · E4 → E5 → RW<br/>Windows 完整验收与打包"]
-    C --> D["D · M1 → V2 → RM<br/>最后开发并验证 macOS"]
-    D --> R["完成跨平台交付"]
+    C --> D["D · M0 → M1 → M2 → M3 → M4<br/>Apple Silicon 开发与本机验收"]
+    D --> R["M5 · 归档、回归与发布验收"]
 ```
 
 ### 6.1 任务与验收门槛
@@ -429,15 +431,9 @@ flowchart TD
 
 **C 完成即允许交付 Windows 版。** 留存通过验收的提交号、构建命令、产物校验值与测试记录。A–C 不建 macOS 项目、不编写 AX 绑定、不配置 Mac 构建、签名或测试任务。原生 Core 的公共接口不暴露 HWND、UIA 或 AX 类型。
 
-**D · macOS，最后执行。** 仅在 RW 通过后开始。缺少 Mac 环境时停在已交付的 Windows 版本，明确记录 D 尚未开始。
+**D · macOS arm64。** RW 已通过。只为 Apple Silicon 开发和验证。Intel Mac 缺少测试设备，本轮不构建、不分发、不列为待验收项。
 
-| 任务 | 开发范围 | 必须通过 |
-|---|---|---|
-| M1 | 建立 macOS 项目，接入权限诊断、AXWindow、AXSheet、AXPress 与 CoreFoundation 资源释放 | 拒绝授权时可诊断。授权后能识别独立窗口和 Sheet。验证超时不重放，重复查询后自有原生引用归零 |
-| V2 | 分别在 arm64、x64 验证窗口、缩放和原生交互 | 各架构执行第 7.1 节及 D01–D08 的适用断言，覆盖 Sheet 与独立弹窗。记录实际系统和 Editor 版本 |
-| RM | 发布签名的 `osx-arm64`、`osx-x64` 产物，更新支持矩阵 | 两个目标均完成安装、权限及升级复验。公共代码有变更时重跑受影响的 Windows 用例 |
-
-**D 完成**　两种 Mac 产物分别附验证证据，再标记跨平台交付完成。交叉编译成功不能代替实机验收。
+[阶段 D 开发计划](macos-arm64-plan.md) 将原 M1 拆为 M0–M2，V2 对应 M3，RM 分为 M4 安装打包与 M5 发布验收。M0–M4 本机开发已完成。[M5 Windows 回归与最终组合包验收](windows-release-acceptance.md) 单独跟踪，通过后才可声明发布就绪。额外版本对照 M6 单独排期。
 
 ### 6.2 Agent 收尾与阻塞处理
 
@@ -466,7 +462,7 @@ flowchart LR
 
 ### 6.3 命令检查清单
 
-以下命令在仓库根目录执行。第一组用于 Unity 环境，第二组用于 E1 及后续 Editor 任务，均需连接目标工程。第三组用于独立 CLI，构建与单元测试不依赖 Editor，真实查询需 W0 或 M1 已完成。
+以下命令在仓库根目录执行。第一组用于 Unity 环境，第二组用于 E1 及后续 Editor 任务，均需连接目标工程。第三组为 Windows 独立 CLI 命令，构建与单元测试不依赖 Editor，真实查询需 W0 已完成。Mac 的构建和隔离工程检查见 [M0 和 M3](macos-arm64-plan.md)。
 
 ```powershell
 $project = (Get-Location).Path
@@ -600,7 +596,7 @@ flowchart TD
 | 环境 | 验收范围 | 现有证据 |
 |---|---|---|
 | Windows x64 · 6000.6.9f1 | A–C 唯一必测基线。D04 只验证遇到未知阻塞时不误写、有界返回和恢复。D01–D03 使用真实 Unity，D05–D07 允许用可控宿主构造故障，D08 用真实编译或域重载 | 已验证 0.1.0，见 [RW 验收记录](validation.md) |
-| macOS arm64、x64 · 6000.6.9f1 | 仅在阶段 D 验收。沿用相同用例划分，另测权限、Sheet、签名和升级 | 两种架构均待实测 |
+| macOS arm64 · 6000.6.9f1 | 阶段 D 唯一 Mac 基线。验证第 7.1 节、D01–D08、独立弹窗与 Sheet、辅助功能权限、安装升级与签名 | [0.4.0-preview.1 r4 本机记录](validation.md) 已通过交互式 Editor 19/19 和安装升级。相同原生工具在 r3 已通过 D01–D08。默认开源版保留 Ad Hoc 签名和 SHA-256 校验。Developer ID 签名及公证可选，Windows 实机回归仍为发布必测项 |
 
 兼容性对照不阻塞上述基线。单独记录 6000.7 的模态事件与元素截图、Unity 7 的官方应答、2021 / 2022 的独立 CLI 适配结果。没有对应实测证据时不宣称支持。不得为补齐这些记录升级当前工程。
 

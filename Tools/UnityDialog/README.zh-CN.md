@@ -2,7 +2,9 @@
 
 [English](README.md) · **简体中文** · [扩展首页](../../README.zh-CN.md) · [验证记录](../../docs/validation.md)
 
-Windows x64 独立工具，用于识别及应答同一用户会话中 Unity 编辑器的标准原生消息框。即使编辑器主线程被模态弹窗阻塞，也可以单独运行。UPM 包内置自包含单文件版，目前没有 macOS 后端。
+可选的独立工具，用于检查同一用户会话内 Unity Editor 的标准原生消息框。Windows x64 使用 UIA。Apple Silicon 预览版使用 AX，已在本机验证授权后的 Unity 原生弹窗应答，默认采用 Ad Hoc 临时签名，未经 Apple 公证。可在 Apple Silicon 上使用 PowerShell 7 和 .NET 10 SDK，核对源码后从仓库根目录运行 `pwsh -NoProfile -File Tools/Update-UpeDialog.ps1` 自行构建。Mac 用户参见[安装与使用](../../Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#unity-dialog-on-apple-silicon)。
+
+## Windows x64 安装
 
 打开 **Window → Unity Pipeline Extension → Unity Dialog** 并点击 **Install**。点击 **Copy command** 即可复制包含完整路径的 PowerShell 命令。独立 ZIP 也包含同一个 EXE，重新分发时请保留许可说明。
 

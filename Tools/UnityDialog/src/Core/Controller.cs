@@ -73,7 +73,7 @@ public sealed class Controller(IDialogProvider provider, string stateDirectory,
             catch (Fault ex) when (ex.Dispatched == false && ex.Code == "PRECHECK_FAILED") { throw; }
             catch (Exception)
             {
-                // UIA can time out even after executing the action. Only observe from here.
+                // UIA or AX can time out after executing the action. Only observe from here.
             }
             try
             {
@@ -83,6 +83,7 @@ public sealed class Controller(IDialogProvider provider, string stateDirectory,
                 {
                     sleep(250);
                     var after = Snapshot(target);
+                    if (clock() - start > 5000) break;
                     if (after.Length == 0) return null;
                     var next = after.FirstOrDefault(d => d.Topmost);
                     if (next != null && Fingerprint(next) != Fingerprint(dialog)) return next;

@@ -15,7 +15,7 @@ Open the repository root in the Editor specified by [ProjectVersion.txt](../Proj
 | `Samples~/GreetingWindow` | Importable example with its own Editor-only assembly |
 | `Documentation~/index.md` | Offline reference and executable quick start |
 | `Skills~/unity-dialog/SKILL.md` | Standalone agent instructions. Keep the lookup path, command examples, token lifetime and risk handling aligned with the installed tool. |
-| `Tools~/win-x64` | Self-contained Unity Dialog executable, SHA-256 checksum and third-party notices for offline installation |
+| `Tools~/win-x64`, `Tools~/osx-arm64` | Self-contained Unity Dialog executable, SHA-256 checksum and third-party notices for offline installation |
 
 All assemblies target the Editor. Keep the `com.unity.pipeline` version define and constraint in both Commands and Tests in sync. Keep Core free of Pipeline references. The official package and the 2022.3 backport share an ID. A mandatory registry dependency would interfere with host selection.
 
@@ -64,10 +64,51 @@ unity --json command console status --project-path $lab
 
 Expect all EditMode cases to pass, both scripts to finish and no compilation or console errors. Check the [sample walkthrough](../Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#try-the-sample) from the lab root after importing the sample, then close the window and Editor. Record versions, results and gaps in [validation.md](validation.md).
 
+## Apple Silicon preview
+
+Use a native arm64 shell and Unity 6000.6.9f1. See the [scope and acceptance criteria](macos-arm64-plan.md) and [current evidence](validation.md). Keep scripts in PowerShell 7. The Mac solution separates the shared tests and platform tests from the Windows Desktop projects. Rebuilding the Mac payload requires the .NET 10 SDK with its runtime notices. The AppKit host tests also use clang.
+
+```powershell
+dotnet build Tools/UnityDialog/UnityDialog.MacOS.slnx -c Release -m:1
+dotnet test Tools/UnityDialog/UnityDialog.MacOS.slnx -c Release --no-build
+./Tools/Test-UpeContracts.ps1
+./Tools/Test-UpeMacHost.ps1 -ReadOnly
+```
+
+The script first checks mutual exclusion and replay protection across two processes with a simulated dialog. Run this part alone after the Debug probe build with `dotnet Tools/UnityDialog/tests/MacHost/bin/Debug/net10.0/MacProbe.dll --receipts`. Use `--supervisor` instead to check a 1 MiB worker response and the nine-second timeout for a stalled answer. Both tests run without Accessibility permission.
+
+The AppKit fixture has an independent deadline. The script verifies that it closes, that Release rejects its PID and that native references are released. Exit 4 means Accessibility was denied. Check the actual calling app in System Settings with the user. Do not continue to interactive response tests until the read-only round passes. Then run `./Tools/Test-UpeMacHost.ps1` for the isolated D05–D07 responses. Only Debug accepts a test host by explicit PID. AppKit may activate each new alert on startup. D07 checks activation events during the responses and requires at least one background host. Leave the test windows untouched until they close.
+
+The default open-source build uses the SDK’s ad hoc signature. Developer ID and Apple notarization are optional for this channel. Verify the signature and publish the archive checksums with the matching source and build scripts. Warn users about Gatekeeper on first launch. A passing signature check alone does not guarantee Gatekeeper acceptance. The script only refreshes the current platform in the package, so verify the other platform's version before releasing.
+
+```powershell
+./Tools/Publish-Upe.ps1 -BuildName mac-preview
+$archive = (Get-Item ./dist/mac-preview/*.tgz).FullName
+$lab = ./Tools/New-UpeLab.ps1 -Name UpeLabMac -Archive $archive
+$exe = (Resolve-Path ./dist/mac-preview/unity-dialog/unity-dialog).Path
+& $exe doctor --json
+./Tools/Test-UpeMacDoctor.ps1 -Exe $exe -Count 100
+```
+
+The startup test counts both valid access denials and granted responses. Check the totals before proceeding. Only a granted response permits the AX tests.
+
+Open the isolated lab in the interactive Editor, check its console and record auto-tick. Enable auto-tick temporarily when necessary. Run the same Editor and Extended checks as on Windows. The lab excludes the template's startup tutorial and its LFS icon. For a real upgrade test, use a second trusted local Mac build with a different digest and run the following. It redirects the installer into a unique lab directory, verifies shell quoting, hash, execution and removal, and exits 4 if the authorized query remains blocked.
+
+```powershell
+./Tools/Test-UpeMacInstall.ps1 -Project $lab -PreviousTool $previousMacBuild
+& $exe list --project-path $lab --json
+```
+
+After the host tests and access checks succeed, open a clean SampleScene in this lab. To test the installed copy, add `-TestInteraction` to the MacInstall command above. This runs `Test-UpeDialogs.ps1` and `Test-UpeBlocking.ps1` before uninstalling. For a standalone build, run those two scripts directly with `-Project $lab -Exe $exe`. The tests save or reload only their own disposable scenes. Restore auto-tick and verify the original scene and console before closing. A missing permission or unverified action blocks acceptance. See the Windows section for probe recovery.
+
+For a channel requiring Developer ID, use `-SigningIdentity` on the full build with a Developer ID Application identity, complete Apple notarization, and verify the downloaded artifacts. Update the installer and package documentation to reflect that build. Repackage, recalculate hashes and repeat acceptance tests after changing the executable. Only describe a build as notarized after verifying it.
+
+The separate [M5 release checklist](windows-release-acceptance.md) requires Windows x64 interactive regression before release. Rebuild the Windows tool on Windows and run the host, installer, Editor and affected native cases. Verify both payloads and the final combined tgz on their target platforms.
+
 ## Distribute a release
 
 1. Update the semantic version in the package manifest and add a dated entry to its changelog. Keep the two pairs of READMEs, sample instructions and supported Editor matrix in sync. Preserve old validation records.
-2. Build a fresh tarball. Test this exact file in both labs. Verify that the package includes the MIT license and only the approved executable in `Tools~/win-x64`. Exclude the host, build tools and test marker.
+2. Build a fresh tarball. Test this exact file in both labs. Verify that the package includes the MIT license and only the approved executables in `Tools~/win-x64` and `Tools~/osx-arm64`. Exclude the host, build tools and test marker.
 3. Commit the source, metadata, scripts, docs and relevant host lockfile changes. Keep generated outputs in the ignored `dist/` directory.
 4. For direct UPM distribution, provide the tested `.tgz` and `SHA256SUMS`. For a tagged release on [eriseven/unity-pipeline-extension](https://github.com/eriseven/unity-pipeline-extension), push an annotated version tag after approval. Replace `#main` in the [Git installation URL](../README.md#install) with the published tag and verify it in a clean consumer project. Keep `?path=/Packages/com.eriseven.unity-pipeline-extension` before the revision.
 5. For a private scoped registry, configure the registry and `com.eriseven` scope in the consuming project. Publish only the verified package to the intended registry. Check the resolved source and version in the consumer's lockfile. The local build scripts do not publish to a registry, create tags or upload releases.

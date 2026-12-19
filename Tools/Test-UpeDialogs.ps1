@@ -1,12 +1,22 @@
 param(
     [string]$Project = "$PSScriptRoot/../Library/UpeLab",
-    [string]$Exe = "$PSScriptRoot/UnityDialog/src/Cli/bin/Debug/net10.0-windows/unity-dialog.exe",
+    [string]$Exe,
     [ValidateSet('Question','Cancel','Save','Ignore','Reload')]
     [string[]]$Cases = @('Question','Cancel','Save','Ignore','Reload')
 )
 $ErrorActionPreference = 'Stop'
 $projectPath = (Resolve-Path $Project).Path
 if (!(Test-Path "$projectPath/Library/UpeTestLab")) { throw 'Isolated test project required' }
+if (!$Exe) {
+    $binary = if ($IsMacOS) { 'net10.0/unity-dialog' } else { 'net10.0-windows/unity-dialog.exe' }
+    $Exe = "$PSScriptRoot/UnityDialog/src/Cli/bin/Debug/$binary"
+}
+if ($IsMacOS) {
+    $doctor = & $Exe doctor --json | ConvertFrom-Json
+    if ($LASTEXITCODE -or $doctor.access -ne 'granted' -or $doctor.backend -ne 'macos-ax') {
+        throw "Native tests blocked before creating any dialog: $($doctor.code)"
+    }
+}
 function Invoke-LabCommand {
     $raw = unity --json command --project-path $projectPath --caller plugin --skill unity-pipeline @args
     if ($LASTEXITCODE) { throw "Pipeline failed: $raw" }
@@ -55,6 +65,15 @@ foreach ($case in $Cases) {
         !$d.message.Contains($runId) -or $choice.Count -ne 1 -or !$choice[0].enabled) {
         throw "Unexpected dialog. Do not replay. $($observed.code) $($d.title) $($d.buttons.label)"
     }
+    if ($IsMacOS) {
+        # Let AppKit finish presenting the window. Recheck the original token,
+        # including its native identity, before the single permitted dispatch.
+        Start-Sleep -Milliseconds 250
+        $check = & $Exe inspect $d.dialogId --pid $editorPid --project-path $projectPath --json | ConvertFrom-Json
+        if ($LASTEXITCODE -or $check.target.session -ne $target.target.session -or
+            $check.dialogs.Count -ne 1 -or !$check.dialogs[0].topmost -or
+            $check.dialogs[0].dialogId -cne $d.dialogId) { throw "Unstable dialog: $($check.code)" }
+    }
     # Only unique per-run disposable fixture data can reach this point.
     $action = & $Exe answer $d.dialogId --pid $editorPid --button-id $choice[0].buttonId --allow-data-loss --json | ConvertFrom-Json
     if ($LASTEXITCODE -or !$action.verified) { throw "Inspect original action: $($action.code)" }
@@ -66,10 +85,10 @@ foreach ($case in $Cases) {
     try {
         $passed = switch ($case) {
             'Question' { $report.answer -eq $false }
-            'Cancel' { $report.answer -eq $false -and $report.dirty -and $report.disk -eq 'm_Name: UpeDiskMarker' }
-            'Save' { $report.answer -eq $true -and !$report.dirty -and $report.disk -eq 'm_Name: UpeMemoryMarker' }
-            'Ignore' { $report.memory[0] -eq 'UpeMemoryMarker' -and $report.disk -eq 'm_Name: UpeExternalMarker' }
-            'Reload' { $report.memory[0] -eq 'UpeExternalMarker' -and $report.disk -eq 'm_Name: UpeExternalMarker' }
+            'Cancel' { $report.answer -eq $false -and $report.dirty -and $report.memory[0] -eq 'UpeMemoryMarker' -and $report.disk -eq 'm_Name: UpeDiskMarker' }
+            'Save' { $report.answer -eq $true -and !$report.dirty -and $report.memory[0] -eq 'UpeMemoryMarker' -and $report.disk -eq 'm_Name: UpeMemoryMarker' }
+            'Ignore' { $report.dirty -and $report.memory[0] -eq 'UpeMemoryMarker' -and $report.disk -eq 'm_Name: UpeExternalMarker' }
+            'Reload' { !$report.dirty -and $report.memory[0] -eq 'UpeExternalMarker' -and $report.disk -eq 'm_Name: UpeExternalMarker' }
         }
         if (!$passed) { throw "$case business condition failed" }
     } finally {

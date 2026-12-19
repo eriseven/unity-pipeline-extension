@@ -58,3 +58,4 @@ Packages/com.eriseven.unity-pipeline-extension/Tools~/win-x64/unity-dialog.exe b
 *.[zZ][iI][pP] filter=lfs diff=lfs merge=lfs -text
 *.7[zZ] filter=lfs diff=lfs merge=lfs -text
 *.[uU][nN][iI][tT][yY][pP][aA][cC][kK][aA][gG][eE] filter=lfs diff=lfs merge=lfs -text
+/Packages/com.eriseven.unity-pipeline-extension/Tools~/osx-arm64/unity-dialog -text

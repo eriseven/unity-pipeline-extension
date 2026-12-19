@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文 · [命令手册](Documentation~/index.md) · [变更记录](CHANGELOG.md)
 
-通过 Unity CLI 枚举编辑器窗口、查询并操作 UI Toolkit 控件，以及点击已适配的 IMGUI 窗口。所有程序集仅在编辑器中使用。独立的 Windows 对话框工具可选。
+通过 Unity CLI 枚举编辑器窗口、查询并操作 UI Toolkit 控件，以及点击已适配的 IMGUI 窗口。所有程序集仅在编辑器中使用。可选装 Windows x64 工具或 Apple Silicon 预览版。
 
 ## 安装
 
@@ -22,6 +22,14 @@ unity status --project-path .
 unity command --query 'upe\.' --project-path .
 unity --json command upe.window list --project-path .
 ```
+
+## Apple Silicon 预览版
+
+已在原生 arm64 Unity 6000.6.9f1、Pipeline 1.1.0 和 CLI 1.4.0 上本机验证。授予辅助功能权限后，可处理标准询问、保存和重新加载弹窗。开源版默认使用 Ad Hoc 临时签名，未经 Apple 公证。暂不支持 Intel 或 Rosetta。
+
+**首次运行**　如果 macOS 提示无法验证开发者或无法检查恶意软件，请先确认下载来源可信，并与可信发布渠道提供的 SHA-256 核对。仅在确认无误后，可前往「系统设置 → 隐私与安全性 → 仍要打开」，确认后重新运行命令。若校验不符，或系统提示文件损坏、含恶意软件，请停止运行。参见 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
+
+从 **Window → Unity Pipeline Extension → Unity Dialog** 点击 **Install**，再将 **Copy command** 复制的命令粘贴到终端。若诊断返回 `ACCESS_DENIED`，请按需在系统设置的「隐私与安全性 → 辅助功能」检查实际调用程序的权限。参见[安装、检查与卸载](Documentation~/index.md#unity-dialog-on-apple-silicon)。
 
 ## 安装 Windows 原生弹窗工具
 

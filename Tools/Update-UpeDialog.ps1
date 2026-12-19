@@ -1,40 +1,80 @@
-# Rebuild the Windows payload only when updating the checked-in single-file tool.
+# Rebuild only the current platform. Packaging can reuse both checked-in payloads.
+param([string]$SigningIdentity)
 $ErrorActionPreference = 'Stop'
-if (!$IsWindows) { throw 'Run this build on Windows x64 with PowerShell 7 and .NET SDK 10.' }
+if ($IsMacOS -and [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -eq 'Arm64') {
+    $rid = 'osx-arm64'
+    $file = 'unity-dialog'
+} elseif ($IsWindows -and !$SigningIdentity) {
+    $rid = 'win-x64'
+    $file = 'unity-dialog.exe'
+} else { throw 'Use Windows x64 or Apple Silicon. SigningIdentity is for Mac only.' }
 $root = Split-Path $PSScriptRoot -Parent
 $cli = "$PSScriptRoot/UnityDialog/src/Cli"
 $output = "$root/artifacts/dialog-$([guid]::NewGuid().ToString('N'))"
-$bundle = "$root/Packages/com.eriseven.unity-pipeline-extension/Tools~/win-x64"
-dotnet publish "$cli/Cli.csproj" -c Release -r win-x64 --self-contained true -m:1 -o $output `
+$bundle = "$root/Packages/com.eriseven.unity-pipeline-extension/Tools~/$rid"
+dotnet publish "$cli/Cli.csproj" -c Release -r $rid --self-contained true -m:1 -o $output `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
     -p:UseSharedCompilation=false -p:DebugType=None
 if ($LASTEXITCODE) { throw 'Single-file publish failed.' }
-$exe = "$output/unity-dialog.exe"
+$exe = "$output/$file"
 if (!(Test-Path -LiteralPath $exe) -or @(Get-ChildItem -LiteralPath $output -Recurse -File).Count -ne 1) {
     throw "Expected one executable in $output"
 }
+if ($IsMacOS) {
+    if ($SigningIdentity) {
+        codesign --force --options runtime --timestamp --sign $SigningIdentity $exe
+        if ($LASTEXITCODE) { throw 'Signing failed.' }
+    } else { Write-Warning 'Using the SDK ad hoc signature. Gatekeeper may block downloaded copies.' }
+    codesign --verify --strict $exe
+    if ($LASTEXITCODE) { throw 'Signature verification failed.' }
+}
 $doctor = & $exe doctor --json | ConvertFrom-Json
-if ($LASTEXITCODE -or $doctor.status -ne 'ok' -or $doctor.architecture -ne 'X64') {
+$exitCode = $LASTEXITCODE
+$denied = $IsMacOS -and $exitCode -eq 4 -and $doctor.code -eq 'ACCESS_DENIED' -and
+    $doctor.access -eq 'denied' -and $doctor.dispatched -eq $false
+if ((!$denied -and ($exitCode -or $doctor.status -ne 'ok')) -or
+    ($IsWindows -and $doctor.architecture -ne 'X64') -or
+    ($IsMacOS -and ($doctor.architecture -ne 'Arm64' -or $doctor.backend -ne 'macos-ax'))) {
     throw 'Single-file self-test failed.'
 }
+if ($denied) { Write-Warning 'AX access denied. Read and press validation remain blocked.' }
 
 # Include runtime license and attribution files from the packs used by this build.
 $assets = Get-Content "$cli/obj/project.assets.json" -Raw | ConvertFrom-Json -AsHashtable
-$notices = foreach ($pack in $assets.project.frameworks.Values.downloadDependencies) {
-    if ($pack.name -notmatch '^Microsoft\.(NETCore|WindowsDesktop)\.App\.Runtime\.win-x64$') { continue }
-    $version = $pack.version.Trim('[',']').Split(',')[0].Trim()
-    $path = $assets.packageFolders.Keys | ForEach-Object { Join-Path $_ "$($pack.name)/$version" } |
-        Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    if (!$path) { throw "Runtime pack missing: $($pack.name)" }
-    "$($pack.name) $version"
-    Get-ChildItem -LiteralPath $path -File | Where-Object Name -Match '^(LICENSE(\.TXT)?|THIRD-PARTY-NOTICES\.TXT)$' |
-        Sort-Object Name | ForEach-Object { Get-Content -LiteralPath $_.FullName }
+$config = Get-Content "$cli/bin/Release/net10.0$(if ($IsWindows) { '-windows' })/$rid/unity-dialog.runtimeconfig.json" -Raw | ConvertFrom-Json
+$notices = foreach ($framework in $config.runtimeOptions.includedFrameworks) {
+    $name = "$($framework.name).Runtime.$rid"
+    $version = $framework.version
+    $paths = @($assets.packageFolders.Keys | ForEach-Object { Join-Path $_ "$($name.ToLowerInvariant())/$version" })
+    if ($IsMacOS) {
+        # The Homebrew SDK ships runtime packs locally and moves notices to share/doc.
+        $runtime = dotnet --list-runtimes | Where-Object { $_.StartsWith("$($framework.name) $version [") } | Select-Object -First 1
+        if ($runtime -match '\[(.+)\]$') {
+            $sdkRoot = Split-Path (Split-Path $Matches[1])
+            $paths += "$sdkRoot/../share/doc/dotnet", "$sdkRoot"
+        }
+    }
+    $found = $false
+    foreach ($path in $paths) {
+        if (!(Test-Path -LiteralPath $path)) { continue }
+        $files = Get-ChildItem -LiteralPath $path -File
+        $license = $files | Where-Object Name -Match '^LICENSE(\.TXT)?$' | Select-Object -First 1
+        $notice = $files | Where-Object Name -Match '^THIRD-?PARTY-?NOTICES\.TXT$' | Select-Object -First 1
+        if (!$license -or !$notice) { continue }
+        "$name $version"
+        Get-Content -LiteralPath $license.FullName
+        Get-Content -LiteralPath $notice.FullName
+        $found = $true
+        break
+    }
+    if (!$found) { throw "Missing license or notices for $name $version" }
 }
-if (!($notices -match '^Microsoft.NETCore.App.Runtime') -or !($notices -match '^Microsoft.WindowsDesktop.App.Runtime')) {
+if (!($notices -match '^Microsoft.NETCore.App.Runtime') -or
+    ($IsWindows -and !($notices -match '^Microsoft.WindowsDesktop.App.Runtime'))) {
     throw 'Runtime notices missing.'
 }
 New-Item -ItemType Directory -Force -Path $bundle | Out-Null
-Copy-Item -LiteralPath $exe -Destination "$bundle/unity-dialog.exe" -Force
-(Get-FileHash $exe -Algorithm SHA256).Hash | Set-Content "$bundle/unity-dialog.exe.sha256" -Encoding ascii
+Copy-Item -LiteralPath $exe -Destination "$bundle/$file" -Force
+(Get-FileHash $exe -Algorithm SHA256).Hash | Set-Content "$bundle/$file.sha256" -Encoding ascii
 $notices | ForEach-Object { $_.TrimEnd() } | Set-Content "$bundle/ThirdPartyNotices.txt" -Encoding utf8NoBOM
 $doctor

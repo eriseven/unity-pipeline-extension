@@ -1,11 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
     <OutputType>Exe</OutputType>
     <AssemblyName>unity-dialog</AssemblyName>
+    <DialogPlatform Condition="'$(RuntimeIdentifier)' == 'win-x64' or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows')))">Windows</DialogPlatform>
+    <DialogPlatform Condition="'$(RuntimeIdentifier)' == 'osx-arm64' or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('OSX')))">MacOS</DialogPlatform>
+    <TargetFramework Condition="'$(DialogPlatform)' == 'Windows'">net10.0-windows</TargetFramework>
+    <DefineConstants Condition="'$(DialogPlatform)' == 'MacOS'">$(DefineConstants);UPE_MACOS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Windows/Windows.csproj" />
+    <ProjectReference Include="../Core/Core.csproj" />
+    <ProjectReference Include="../Windows/Windows.csproj" Condition="'$(DialogPlatform)' == 'Windows'" />
+    <ProjectReference Include="../MacOS/MacOS.csproj" Condition="'$(DialogPlatform)' == 'MacOS'" />
     <PackageReference Include="System.CommandLine" Version="2.0.0" />
   </ItemGroup>
 </Project>

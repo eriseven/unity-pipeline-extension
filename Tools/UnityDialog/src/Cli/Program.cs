@@ -1,9 +1,8 @@
 using System.CommandLine;
 using System.Diagnostics;
-using System.Management;
+using System.Reflection;
 using System.Text.Json;
 using Upe.Dialogs;
-using Upe.Dialogs.Windows;
 
 internal static class Program
 {
@@ -34,17 +33,26 @@ internal static class Program
     private static int Execute(ParseResult parsed, string command, int timeout)
     {
         const int schemaVersion = 1;
-        const string backend = "windows-uia";
+        if (!Platform.Supported) throw new Fault(5, "UNSUPPORTED");
+        const string backend = Platform.Backend;
         const string coverage = "recognized-native-dialogs";
         if (command == "doctor")
-            return Emit(new { schemaVersion, status = "ok", platform = "windows",
-                version = typeof(Program).Assembly.GetName().Version?.ToString(3),
-                architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
-                backend, interactive = Environment.UserInteractive, access = "per-target" });
-        var target = EditorProcess.Resolve(parsed.GetValue(Pid), parsed.GetValue(Project));
-        var state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Upe", "used");
-        var controller = new Controller(new WindowsProvider(), state);
+        {
+            var access = Platform.Access;
+            var version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                ?.InformationalVersion.Split('+')[0];
+            var architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString();
+            var interactive = Environment.UserInteractive;
+            if (access == "denied")
+                return Emit(new { schemaVersion, status = "error", code = "ACCESS_DENIED",
+                    dispatched = false, verified = false, platform = Platform.Name, version, architecture,
+                    backend, interactive, access, remediation = "System Settings > Privacy & Security > Accessibility" }, 4);
+            return Emit(new { schemaVersion, status = "ok", platform = Platform.Name, version,
+                architecture, backend, interactive, access });
+        }
+        var target = Platform.Resolve(parsed.GetValue(Pid), parsed.GetValue(Project));
+        var provider = Platform.Provider();
+        var controller = new Controller(provider, Platform.State);
         if (command == "answer")
         {
             var next = controller.Answer(target, parsed.GetRequiredValue(Token), parsed.GetValue(ButtonId),
@@ -56,12 +64,30 @@ internal static class Program
         }
         var timer = Stopwatch.StartNew();
         Dialog[] dialogs;
+#if UPE_MACOS
+        (string Fingerprint, bool Topmost)[] previous = [];
+        var stableSince = TimeSpan.Zero;
+#endif
         do
         {
             dialogs = command == "inspect"
                 ? [controller.Resolve(target, parsed.GetRequiredValue(Token))]
                 : controller.Snapshot(target);
-            if (command != "wait" || dialogs.Length != 0) break;
+            if (command != "wait") break;
+#if UPE_MACOS
+            // AX and WindowServer can expose different presentation frames.
+            // An alert can appear in AX several polls before it has a window ID.
+            // Give a stable, unidentified dialog up to one second to acquire one.
+            // A permanent ambiguity still permits observation, never risky actions.
+            var sample = dialogs.Select(d => (Controller.Fingerprint(d), d.Topmost)).ToArray();
+            bool stable = sample.SequenceEqual(previous);
+            if (!stable) stableSince = timer.Elapsed;
+            if (sample.Length != 0 && (timeout == 0 || stable &&
+                (!provider.HasUnresolvedIdentity || (timer.Elapsed - stableSince).TotalSeconds >= 1))) break;
+            previous = sample;
+#else
+            if (dialogs.Length != 0) break;
+#endif
             if (timer.Elapsed.TotalSeconds >= timeout) throw new Fault(6, "WAIT_TIMEOUT");
             Thread.Sleep(250);
         } while (true);
@@ -79,7 +105,13 @@ internal static class Program
         start.ArgumentList.Add("--worker");
         foreach (var arg in args) start.ArgumentList.Add(arg);
         using var process = Process.Start(start)!;
+#if UPE_MACOS
+        // Avoid the async Unix pipe path (SocketAsyncContext crashed on arm64).
+        // Drain concurrently so even a full pipe cannot block the timeout watchdog.
+        var response = Task.Factory.StartNew(process.StandardOutput.ReadToEnd, TaskCreationOptions.LongRunning);
+#else
         var response = process.StandardOutput.ReadToEndAsync();
+#endif
         if (!process.WaitForExit(command == "wait" ? timeout * 1000 + 4000 : 9000))
         {
             process.Kill();
@@ -93,7 +125,9 @@ internal static class Program
         return process.ExitCode;
     }
 
+#if WINDOWS
     [MTAThread]
+#endif
     public static int Main(string[] args)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -110,8 +144,7 @@ internal static class Program
             return worker ? Execute(parsed, command, timeout) : Supervise(args, command, timeout);
         }
         catch (Fault e) { return Fail(e); }
-        catch (Exception e) when (e is UnauthorizedAccessException or ManagementException ||
-            e is System.ComponentModel.Win32Exception { NativeErrorCode: 5 })
+        catch (Exception e) when (e is UnauthorizedAccessException || Platform.Denied(e))
         { return Fail(new Fault(4, "ACCESS_DENIED")); }
         catch (Exception e)
         {

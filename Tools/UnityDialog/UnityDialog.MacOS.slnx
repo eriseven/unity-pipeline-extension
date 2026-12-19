@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/Core/Core.csproj" />
+  <Project Path="src/MacOS/MacOS.csproj" />
+  <Project Path="src/Cli/Cli.csproj" />
+  <Project Path="tests/Tests.csproj" />
+  <Project Path="tests/MacTests/MacTests.csproj" />
+</Solution>
