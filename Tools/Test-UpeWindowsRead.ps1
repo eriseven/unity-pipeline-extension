@@ -59,8 +59,27 @@ foreach ($case in $Cases) {
                 try { $null = Read-Fixture $DebugExe $p @('wait','--timeout','15') 0 }
                 finally { $env:UPE_READ_PROBE=$null }
             }
+            # Native UIA can include the owned modal's buttons in the disabled
+            # parent's subtree. They are not children of that dialog.
+            $tightened = $case -eq 'covered' -and $old.dialogs[1].buttons.Count -eq 4
+            if ($tightened) {
+                $parent = $old.dialogs[1]
+                if (($parent.buttons.enabled -join ',') -ne 'True,True,False,False' -or
+                    ($new.dialogs[1].buttons.enabled -join ',') -ne 'False,False,False,False' -or
+                    (Read-Fixture $DebugExe $p @('inspect',$parent.dialogId) 3).code -ne 'STALE_TARGET') {
+                    throw 'Expected disabled non-children and stale parent token'
+                }
+                $parent.buttons[0].enabled = $parent.buttons[1].enabled = $false
+            }
             $a=ConvertTo-StableSnapshot $old
             $b=ConvertTo-StableSnapshot $new
+            if ($tightened) {
+                $before = $parent.dialogId.Fingerprint
+                $after = $new.dialogs[1].dialogId.Fingerprint
+                if ($before -eq $after) { throw 'Parent fingerprint unchanged' }
+                $a = $a.Replace($before,$after)
+                Write-Output 'PASS covered parent non-children disabled, old token rejected'
+            }
             if ($a -cne $b) { throw "Different $a / $b" }
             Write-Output "pid=$($p.Id) session=$($new.target.session) fingerprint=$($new.dialogs[0].dialogId.Fingerprint)"
         }

@@ -70,6 +70,41 @@ namespace Upe.Tests
         }
 
         [Test]
+        public void ChangedExecutableSurvivesStaleConfirmation()
+        {
+            var first = installer.CheckBundle();
+            installer.Install(first, null);
+            WriteBundle("version 2");
+            var next = installer.CheckBundle();
+            File.WriteAllText(installer.Destination, "local edits");
+            Assert.Throws<IOException>(() => installer.Install(next, first));
+            Assert.AreEqual("local edits", File.ReadAllText(installer.Destination));
+            CollectionAssert.AreEqual(new[] { installer.Destination },
+                Directory.GetFiles(Path.GetDirectoryName(installer.Destination)));
+        }
+
+#if UNITY_EDITOR_WIN
+        [Test]
+        public void ReadSharedLockProtectsExecutableUntilNewUpgrade()
+        {
+            var first = installer.CheckBundle();
+            installer.Install(first, null);
+            WriteBundle("version 2");
+            var next = installer.CheckBundle();
+            using (File.OpenRead(installer.Destination))
+            {
+                Assert.AreEqual(first, installer.InstalledDigest());
+                Assert.Catch<IOException>(() => installer.Install(next, first));
+                Assert.AreEqual(first, installer.InstalledDigest());
+                CollectionAssert.AreEqual(new[] { installer.Destination },
+                    Directory.GetFiles(Path.GetDirectoryName(installer.Destination)));
+            }
+            installer.Install(installer.CheckBundle(), installer.InstalledDigest());
+            Assert.AreEqual(next, installer.InstalledDigest());
+        }
+#endif
+
+        [Test]
         public void MissingOrInvalidChecksumAndMissingSourcePreserveInstallation()
         {
             var first = installer.CheckBundle();

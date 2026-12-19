@@ -47,6 +47,7 @@ if ($Stage -eq 'Minimal') {
     if ($Stage -ne 'Cli') {
         $flags = if ($Configuration -eq 'Release') { '/O1' } else { '/Od' }
         $flags = @($flags)
+        if ($Configuration -eq 'Debug') { $flags += '/DUPE_TEST_BUTTONS' }
         if ($Stage -eq 'Full') { $flags += '/DUPE_ACTIONS' }
         $native = "$PSScriptRoot/UnityDialog/native/Windows/Upe.cpp"
         Invoke-BuildStep "$bin/cl.exe" (@('/nologo','/std:c++17','/EHsc','/MT','/Z7','/W4','/WX','/c',$native)+$flags) 'cl.log'

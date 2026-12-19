@@ -1,5 +1,6 @@
 param([switch]$OnlyTimeout, [string]$ReleaseExe, [string]$DebugExe, [string]$LegacyDebug, [switch]$OnlyFaults,
-    [string[]]$FaultCases=@('old-to-new','new-to-old','precheck','exit','lost','stall','hide'))
+    [string[]]$FaultCases=@('old-to-new','new-to-old','precheck','exit','lost','stall','hide',
+        'zero','nonchild','foreign','disabled','hidden','changed','expired','invoke'))
 # Use the debug-only allowlist for UpeTestHost. Release builds accept Unity Editor only.
 $ErrorActionPreference = 'Stop'
 $cli = "$PSScriptRoot/UnityDialog/src/Cli/bin/Debug/net10.0-windows/unity-dialog.exe"
@@ -82,16 +83,39 @@ Write-Output 'PASS D07 stalled native handler, bounded UNKNOWN_OUTCOME, exactly 
 if ($LegacyDebug -and !$OnlyTimeout) {
     if (!$DebugExe -or !$ReleaseExe) { throw 'Pass both AOT executables' }
     foreach ($mode in $FaultCases) {
+        $buttonTest = $mode -in 'zero','nonchild','foreign','disabled','hidden','changed','expired','invoke'
+        $previousProbe = $env:UPE_BUTTON_TEST
         $fixture = if ($mode -eq 'hide') { 'hide' } else { 'manual' }
         $p = Start-Process $testApp -WindowStyle Hidden -ArgumentList $fixture -PassThru
         $log = Join-Path (Split-Path $testApp) "slow-$($p.Id).log"
         try {
-            $cli = if ($mode -eq 'old-to-new') { $LegacyDebug } else { $DebugExe }
+            if ($buttonTest -and $mode -ne 'changed') { $env:UPE_BUTTON_TEST="$($p.Id):$mode" }
+            $cli = if ($mode -in 'old-to-new','changed') { $LegacyDebug } else { $DebugExe }
             $dialog = Get-HostDialog $p 'UPE Test'
             if ((Get-Content $log -Raw).Trim() -ne 'ready') { throw 'Fixture not ready' }
             $cli = if ($mode -eq 'new-to-old') { $LegacyDebug } else { $DebugExe }
             $action = @('answer',$dialog.dialogId,'--pid',$p.Id,'--button-id',(Get-CancelId $dialog))
-            if ($mode -like '*-to-*') {
+            if ($buttonTest) {
+                $enabled = $mode -in 'changed','expired','invoke'
+                if (($dialog.buttons.buttonId -join ',') -ne 'b0,b1' -or
+                    @($dialog.buttons | Where-Object { $_.enabled -ne $enabled }).Count) {
+                    throw "$mode expected enabled=$enabled got $($dialog.buttons.enabled)"
+                }
+                if ($mode -eq 'changed') { $env:UPE_BUTTON_TEST="$($p.Id):hidden" }
+                $success = $mode -eq 'invoke'
+                $expected = if ($success) { 'ready,cancel' } else { 'ready' }
+                $code = switch ($mode) {
+                    'changed' { 'STALE_TARGET' }
+                    'expired' { 'PRECHECK_FAILED' }
+                    'invoke'  { 'DIALOG_CLOSED' }
+                    default   { 'BUTTON_DISABLED' }
+                }
+                $answer = Invoke-HostCheck ($success ? 0 : 3) $action
+                if ($answer.code -ne $code -or $answer.dispatched -ne $success -or $answer.verified -ne $success) {
+                    throw "$mode unexpected $($answer.code)"
+                }
+                Write-Output "$mode enabled=$enabled dispatched=$($answer.dispatched) verified=$($answer.verified)"
+            } elseif ($mode -like '*-to-*') {
                 $denied = Invoke-HostCheck 4 @('answer',$dialog.dialogId,'--pid',$p.Id,'--label','OK')
                 if ($denied.code -ne 'CONFIRMATION_REQUIRED' -or $denied.dispatched -ne $false) { throw 'risk' }
                 $answer = Invoke-HostCheck 0 $action
@@ -139,6 +163,7 @@ if ($LegacyDebug -and !$OnlyTimeout) {
             if ($p.HasExited -or ((Get-Content $log) -join ',') -ne $expected) { throw "Unexpected host calls $mode" }
             Write-Output "PASS $mode $($answer.code) log=$expected pid=$($p.Id)"
         } finally {
+            $env:UPE_BUTTON_TEST=$previousProbe
             $env:UPE_HOST_FAULT=$null
             if (!$p.HasExited) { $p.Kill(); $null=$p.WaitForExit(3000) }
             $p.Dispose()

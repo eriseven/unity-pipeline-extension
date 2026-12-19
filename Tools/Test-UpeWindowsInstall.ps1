@@ -60,6 +60,7 @@ if (!IsLab()) throw new System.Exception("Not redirected");
 var install = tree.Q<Button>("install");
 var skillButton = tree.Q<Button>("install-skill");
 var state = new { busy = false, install = install.text, enabled = install.enabledInHierarchy,
+    attempts = type.GetProperty("ReplaceAttempts", flags)?.GetValue(toolField.GetValue(w)),
     skill = skillButton.text, skillEnabled = skillButton.enabledInHierarchy,
     source = (string)source.GetValue(skillField.GetValue(w)), status = tree.Q<Label>("dialog-status").text };
 if (action == "close") w.Close();
@@ -85,6 +86,7 @@ function Invoke-SetupAction([string]$action) {
 }
 function Assert-MenuState($toolLabel,$skillLabel) {
     $state = Invoke-SetupAction read
+    if ($toolLabel -eq 'Installed') { Write-Output "Menu ReplaceAttempts=$($state.attempts)" }
     if ($state.install -cne $toolLabel -or $state.skill -cne $skillLabel -or
         $state.enabled -ne ($toolLabel -ne 'Installed') -or $state.skillEnabled -ne ($skillLabel -ne 'Skill installed')) {
         throw "Unexpected menu state: $($state | ConvertTo-Json -Compress)"
@@ -128,8 +130,10 @@ Assert-MenuState 'Installed' 'Skill installed'
 if ((Get-FileHash -LiteralPath $tool).Hash -ne $hash) { throw 'First installation failed' }
 Write-Output 'PASS menu, opt-in skill, first installation, matching files disable both actions'
 Copy-Item -LiteralPath $PreviousTool -Destination $tool -Force
+if ((Get-FileHash -LiteralPath $tool).Hash -ne $old) { throw 'Previous copy mismatch' }
 $oldDoctor = & $tool doctor --json | ConvertFrom-Json
 if ($LASTEXITCODE -or $oldDoctor.status -ne 'ok') { throw 'Previous build failed' }
+Write-Output "Previous doctor exited $(Get-Date -Format o) sha256=$old"
 Add-Content -LiteralPath $skill -Value 'local edits'
 $edited = (Get-FileHash -LiteralPath $skill).Hash
 $null = Invoke-SetupAction refresh
@@ -141,7 +145,13 @@ if ((Get-FileHash -LiteralPath $tool).Hash -ne $old -or (Get-FileHash -LiteralPa
 }
 Write-Output "PASS Cancel preserves $($oldDoctor.version) and local skill edits"
 Invoke-ReplaceChoice install 'Replace Unity Dialog?' $tool Replace
-Assert-MenuState 'Installed' 'Replace skill…'
+try { Assert-MenuState 'Installed' 'Replace skill…' }
+finally {
+    $actual = if (Test-Path -LiteralPath $tool) { (Get-FileHash -LiteralPath $tool).Hash }
+    $extra = @(Get-ChildItem -LiteralPath (Split-Path $tool) -Force | Where-Object FullName -ne $tool)
+    Write-Output "Upgrade $(Get-Date -Format o) sha256=$actual temp=$($extra.Count)"
+}
+if ($actual -ne $hash -or $extra.Count) { throw 'Upgrade or temporary file cleanup failed' }
 Invoke-ReplaceChoice install-skill 'Replace unity-dialog skill?' $skill Replace
 Assert-MenuState 'Installed' 'Skill installed'
 if ((Get-FileHash -LiteralPath $tool).Hash -ne $hash -or (Get-FileHash -LiteralPath $skill).Hash -ne $skillHash) {

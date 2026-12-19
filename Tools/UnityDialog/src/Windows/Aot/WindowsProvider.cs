@@ -46,9 +46,7 @@ public sealed class WindowsProvider : IDialogProvider
             if (item.Id.ToString() is "Close" or "Maximize" or "Minimize" || string.IsNullOrWhiteSpace(label)) continue;
             indices.Add(i);
             handles.Add(item.Handle);
-            // Native UIA reports the child's own enabled flag even if its dialog is disabled.
-            var enabled = item.Enabled != 0 && (item.Handle == 0 || !IsChild(hwnd, item.Handle) || IsWindowEnabled(hwnd));
-            buttons.Add(new($"b{buttons.Count}", label, enabled));
+            buttons.Add(new($"b{buttons.Count}", label, item.Enabled != 0));
         }
         if (buttons.Count == 0 || text.All(string.IsNullOrWhiteSpace)) return null;
         var identity = hwnd + ":" + string.Join(",", handles);

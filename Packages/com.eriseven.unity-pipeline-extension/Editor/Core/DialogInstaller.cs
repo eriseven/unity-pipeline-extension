@@ -25,6 +25,7 @@ namespace Upe
         internal const string RevealLabel = "Show in Explorer";
         internal const string Shell = "PowerShell";
         internal bool Executable => File.Exists(Destination);
+        internal int ReplaceAttempts { get; private set; }
 #endif
         internal readonly string Source;
         internal readonly string Destination;
@@ -93,6 +94,9 @@ namespace Upe
         // Only replace the exact file the user saw when confirming the update.
         internal void Install(string expected, string previous)
         {
+#if UNITY_EDITOR_WIN
+            ReplaceAttempts = 0;
+#endif
             var directory = Path.GetDirectoryName(Destination);
             Directory.CreateDirectory(directory);
             var temp = Path.Combine(directory, Path.GetRandomFileName());
@@ -111,15 +115,50 @@ namespace Upe
                     File.Move(temp, Destination);
                 else
                 {
-                    if (InstalledDigest() != previous)
-                        throw new IOException("The installed file changed. Refresh and try again.");
-                    File.Replace(temp, Destination, null);
+                    ReplaceVerified(temp, expected, previous);
                 }
             }
             finally
             {
                 if (File.Exists(temp)) File.Delete(temp);
             }
+        }
+
+        private void ReplaceVerified(string temp, string expected, string previous)
+        {
+            void CheckDestination()
+            {
+                if (InstalledDigest() != previous)
+                    throw new IOException("The installed file changed. Refresh and try again.");
+            }
+            void Replace() => File.Replace(temp, Destination, null);
+
+#if UNITY_EDITOR_WIN
+            // Keep retries inside this one confirmed install. Windows error 1175
+            // leaves both paths in place. Never retry a partial rename or a lock.
+            const int unableToRemoveReplaced = unchecked((int)0x80070497);
+            bool backgroundTool = System.Threading.Thread.CurrentThread.IsThreadPoolThread &&
+                Path.GetFileName(Destination) == FileName;
+            for (int attempt = 1; ; attempt++)
+            {
+                CheckDestination();
+                ReplaceAttempts = attempt;
+                try
+                {
+                    Replace();
+                    return;
+                }
+                catch (IOException e) when (backgroundTool && e.HResult == unableToRemoveReplaced && attempt < 3)
+                {
+                    System.Threading.Thread.Sleep(attempt == 1 ? 75 : 225);
+                    if (Digest(temp) != expected)
+                        throw new InvalidDataException("The temporary tool changed. No changes made.", e);
+                }
+            }
+#else
+            CheckDestination();
+            Replace();
+#endif
         }
 
 #if UNITY_EDITOR_OSX

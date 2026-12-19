@@ -61,6 +61,9 @@ struct Item {
     String label, id;
 };
 struct Snapshot {
+#ifdef UPE_TEST_BUTTONS
+    String fault;
+#endif
     HWND window;
     int pid;
     String title;
@@ -139,6 +142,26 @@ extern "C" HRESULT ReadProcess(Query* data, unsigned index, Row* row) noexcept {
 extern "C" void ReleaseProcesses(Client* c, Query* data) noexcept { delete data; --c->live; }
 
 namespace {
+// Query the live HWNDs on both paths. UIA's enabled bit alone can describe
+// a virtual element, or a child whose modal parent has been disabled.
+bool eligible(const Snapshot& s, HWND button) {
+    auto valid = [&](HWND hwnd) {
+        DWORD owner = 0;
+        if (!GetWindowThreadProcessId(hwnd, &owner)) return false;
+        BOOL visible = IsWindowVisible(hwnd);
+        BOOL enabled = IsWindowEnabled(hwnd);
+#ifdef UPE_TEST_BUTTONS
+        if (hwnd == button) {
+            if (s.fault == L"foreign") owner = 0;
+            if (s.fault == L"hidden") visible = FALSE;
+            if (s.fault == L"disabled") enabled = FALSE;
+        }
+#endif
+        return owner == static_cast<DWORD>(s.pid) && visible && enabled;
+    };
+    return button && valid(s.window) && valid(button) && IsChild(s.window, button);
+}
+
 void readItem(IUIAutomation* client, Snapshot& s, ComPtr<Element> element) {
     int pid;
     BOOL offscreen, password;
@@ -169,11 +192,16 @@ void readItem(IUIAutomation* client, Snapshot& s, ComPtr<Element> element) {
             check(e->get_CurrentAutomationId(&id.value));
             check(e->get_CurrentIsEnabled(&item.enabled));
             check(e->get_CurrentNativeWindowHandle(&hwnd));
+#ifdef UPE_TEST_BUTTONS
+            if (s.fault == L"zero") hwnd = nullptr;
+            if (s.fault == L"nonchild") hwnd = s.window;
+#endif
             check(e->get_CurrentName(&name.value));
             item.kind = 1;
             item.id = id.copy();
             // The legacy managed UIA property is Int32, even on x64.
             item.handle = HandleToLong(hwnd);
+            item.enabled = item.enabled && eligible(s, static_cast<HWND>(hwnd));
         } else if (type == UIA_TextControlTypeId) {
             check(e->get_CurrentName(&name.value));
             item.kind = 2;
@@ -241,6 +269,15 @@ extern "C" HRESULT OpenDialog(Client* c, HWND hwnd, int pid, int disabledOwner,
         BString name;
         check(root->get_CurrentName(&name.value));
         s->title = name.copy();
+#ifdef UPE_TEST_BUTTONS
+        if (s->title == L"UPE Test") {
+            wchar_t mode[64]{};
+            DWORD length = GetEnvironmentVariableW(L"UPE_BUTTON_TEST", mode, _countof(mode));
+            auto prefix = std::to_wstring(pid) + L":";
+            if (length && length < _countof(mode) && String(mode).find(prefix) == 0)
+                s->fault = String(mode).substr(prefix.size());
+        }
+#endif
         descendants(c->uia.Get(), root.Get(), *s);
         *count = static_cast<int>(s->items.size());
         *title = view(s->title);
@@ -291,12 +328,11 @@ extern "C" HRESULT InvokeOnce(Snapshot* s, unsigned index, int* entered) noexcep
         check(e->get_CurrentNativeWindowHandle(&handle));
         require(enabled && !offscreen && name.copy() == item.label && HandleToLong(handle) == item.handle);
         auto button = static_cast<HWND>(handle);
-        auto valid = [&](HWND hwnd) {
-            DWORD owner = 0;
-            return GetWindowThreadProcessId(hwnd, &owner) && owner == static_cast<DWORD>(pid)
-                && IsWindowVisible(hwnd) && IsWindowEnabled(hwnd);
-        };
-        require(valid(s->window) && button && valid(button) && IsChild(s->window, button));
+#ifdef UPE_TEST_BUTTONS
+        if (s->fault == L"expired") button = nullptr;
+        if (s->fault == L"invoke") require(invoke != nullptr);
+#endif
+        require(eligible(*s, button));
         if (invoke) {
             *entered = 1;
             check(invoke->Invoke());
@@ -306,6 +342,7 @@ extern "C" HRESULT InvokeOnce(Snapshot* s, unsigned index, int* entered) noexcep
         wchar_t cls[64]{};
         require(GetClassNameW(button, cls, _countof(cls)) && !_wcsicmp(cls, L"Button"));
         DWORD_PTR result = 0;
+        require(eligible(*s, button));
         *entered = 1;
         require(SendMessageTimeoutW(button, BM_CLICK, 0, 0, SMTO_ABORTIFHUNG, 1200, &result) != 0);
     });
