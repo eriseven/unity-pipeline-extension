@@ -6,6 +6,8 @@
 
 ## Windows x64 安装
 
+从 0.3.0 升级时，点 **Refresh**，核对安装路径后确认 **Replace**。运行 `doctor --json`，确认版本为 `0.4.0-preview.1`，架构为 `X64`，后端为 `windows-uia`。
+
 打开 **Window → Unity Pipeline Extension → Unity Dialog** 并点击 **Install**。点击 **Copy command** 即可复制包含完整路径的 PowerShell 命令。独立 ZIP 也包含同一个 EXE，重新分发时请保留许可说明。
 
 Codex 用户可在同一窗口点击 **Install skill** 安装[技能](../../Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#optional-agent-skill)，无需配置 PATH。如需手动使用下面的短命令，可仅为当前 PowerShell 会话设置 PATH。

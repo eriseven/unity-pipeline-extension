@@ -33,6 +33,8 @@ unity --json command upe.window list --project-path .
 
 ## 安装 Windows 原生弹窗工具
 
+从 0.3.0 升级时，点 **Refresh**，核对安装路径后确认 **Replace**。运行 `doctor --json`，确认版本为 `0.4.0-preview.1`，架构为 `X64`，后端为 `windows-uia`。
+
 包内附带 Windows x64 单文件版。打开 **Window → Unity Pipeline Extension → Unity Dialog**，点击 **Install**，再点击 **Copy command** 并将命令粘贴到 PowerShell 验证。无需联网、安装 .NET 或修改 PATH。更新与移除步骤见[离线手册](Documentation~/index.md#unity-dialog-on-windows)。
 
 使用 Codex 时，在同一窗口点击 **Install skill**，然后输入 `$unity-dialog 检查当前 Unity 工程是否被原生弹窗阻塞，不要点击任何按钮。` 其他客户端可点击 **Show bundled skill** 并将整个 `unity-dialog` 文件夹复制到自己的技能目录。[配置与卸载说明](Documentation~/index.md#optional-agent-skill)。

@@ -61,6 +61,8 @@ unity --json command upe.window list --project-path .
 
 ## 安装 Windows 原生弹窗工具
 
+从 0.3.0 升级时，点 **Refresh**，核对安装路径后确认 **Replace**。运行 `doctor --json`，确认版本为 `0.4.0-preview.1`，架构为 `X64`，后端为 `windows-uia`。
+
 包内附带 Windows x64 单文件版 [Unity Dialog](Tools/UnityDialog/README.zh-CN.md)。请在弹窗阻塞编辑器之前打开 **Window → Unity Pipeline Extension → Unity Dialog**，点击 **Install**，再点击 **Copy command** 并将命令粘贴到 PowerShell 检查运行环境。此菜单不依赖 Pipeline。
 
 安装器会校验 SHA-256，将程序复制到 `%LOCALAPPDATA%\UnityPipelineExtension\bin\unity-dialog.exe`。无需联网、安装 .NET 或修改 PATH，导入包不会自动运行工具。当前 Windows 用户的所有项目共用一份安装。更新包后可点击 **Refresh** 检查差异，确认 **Replace** 后才会替换旧文件。移除方法见[离线手册](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#unity-dialog-on-windows)。
@@ -77,7 +79,7 @@ unity --json command upe.window list --project-path .
 
 ## 构建 UPM 包
 
-准备 PowerShell 7、npm 和 tar，在仓库根目录执行
+准备 PowerShell 7.3+、npm 和 tar，在仓库根目录执行
 
 ```powershell
 ./Tools/Publish-Upe.ps1 -PackageOnly

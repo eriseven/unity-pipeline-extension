@@ -1,4 +1,4 @@
-param([switch]$OnlyTimeout)
+param([switch]$OnlyTimeout, [string]$ReleaseExe)
 # Use the debug-only allowlist for UpeTestHost. Release builds accept Unity Editor only.
 $ErrorActionPreference = 'Stop'
 $cli = "$PSScriptRoot/UnityDialog/src/Cli/bin/Debug/net10.0-windows/unity-dialog.exe"
@@ -29,6 +29,17 @@ if (!$OnlyTimeout) {
     $second = Start-Process -FilePath $testApp -WindowStyle Hidden -PassThru
     $a = Get-HostDialog $first 'UPE Test'
     $b = Get-HostDialog $second 'UPE Test'
+    if ($ReleaseExe) {
+        $raw = & $ReleaseExe list --pid $first.Id --json
+        $code = $LASTEXITCODE
+        $denied = $raw | ConvertFrom-Json
+        if ($first.HasExited -or $code -ne 3 -or $denied.code -ne 'NOT_FOUND' -or
+            $denied.dispatched -ne $false -or $denied.verified -ne $false -or
+            !(Test-Json -Json $raw -SchemaFile "$PSScriptRoot/../contracts/v1/dialog-error.schema.json")) {
+            throw "Release must reject the live test host: $raw"
+        }
+        Write-Output 'PASS Release rejects live Debug host'
+    }
     $null = Invoke-HostCheck 3 @('inspect',$a.dialogId,'--pid',$second.Id)
     $action = @('answer',$a.dialogId,'--pid',$first.Id,'--button-id',(Get-CancelId $a))
     $result = Invoke-HostCheck 7 $action

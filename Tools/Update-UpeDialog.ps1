@@ -12,6 +12,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $cli = "$PSScriptRoot/UnityDialog/src/Cli"
 $output = "$root/artifacts/dialog-$([guid]::NewGuid().ToString('N'))"
 $bundle = "$root/Packages/com.eriseven.unity-pipeline-extension/Tools~/$rid"
+$version = (Get-Content "$bundle/../../package.json" -Raw | ConvertFrom-Json).version
 dotnet publish "$cli/Cli.csproj" -c Release -r $rid --self-contained true -m:1 -o $output `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
     -p:UseSharedCompilation=false -p:DebugType=None
@@ -32,10 +33,10 @@ $doctor = & $exe doctor --json | ConvertFrom-Json
 $exitCode = $LASTEXITCODE
 $denied = $IsMacOS -and $exitCode -eq 4 -and $doctor.code -eq 'ACCESS_DENIED' -and
     $doctor.access -eq 'denied' -and $doctor.dispatched -eq $false
-if ((!$denied -and ($exitCode -or $doctor.status -ne 'ok')) -or
-    ($IsWindows -and $doctor.architecture -ne 'X64') -or
+if ($doctor.version -cne $version -or (!$denied -and ($exitCode -or $doctor.status -ne 'ok')) -or
+    ($IsWindows -and ($doctor.architecture -ne 'X64' -or $doctor.backend -ne 'windows-uia')) -or
     ($IsMacOS -and ($doctor.architecture -ne 'Arm64' -or $doctor.backend -ne 'macos-ax'))) {
-    throw 'Single-file self-test failed.'
+    throw "Single-file self-test failed for $rid. Expected $version, got $($doctor.version)."
 }
 if ($denied) { Write-Warning 'AX access denied. Read and press validation remain blocked.' }
 
@@ -60,10 +61,20 @@ $notices = foreach ($framework in $config.runtimeOptions.includedFrameworks) {
         $files = Get-ChildItem -LiteralPath $path -File
         $license = $files | Where-Object Name -Match '^LICENSE(\.TXT)?$' | Select-Object -First 1
         $notice = $files | Where-Object Name -Match '^THIRD-?PARTY-?NOTICES\.TXT$' | Select-Object -First 1
-        if (!$license -or !$notice) { continue }
+        if (!$license -or !$license.Length) { continue }
+        if (!$notice -and $name -eq 'Microsoft.WindowsDesktop.App.Runtime.win-x64') {
+            # Desktop 10.0.16 ships LICENSE alone. Distinguish that case
+            # from a missing file in an incompletely extracted NuGet cache.
+            $pack = [IO.Compression.ZipFile]::OpenRead("$path/$($name.ToLowerInvariant()).$version.nupkg")
+            try {
+                if (!$pack.GetEntry($license.Name) -or ($pack.Entries.Name -match '^THIRD-?PARTY-?NOTICES\.TXT$')) {
+                    throw "Incomplete runtime pack: $name $version"
+                }
+            } finally { $pack.Dispose() }
+        } elseif (!$notice -or !$notice.Length) { continue }
         "$name $version"
         Get-Content -LiteralPath $license.FullName
-        Get-Content -LiteralPath $notice.FullName
+        if ($notice) { Get-Content -LiteralPath $notice.FullName }
         $found = $true
         break
     }

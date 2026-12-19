@@ -1,5 +1,5 @@
 # Debug-only fixture for D05-D07. Never pass a real Editor PID to this script.
-param([switch]$ReadOnly)
+param([switch]$ReadOnly, [string]$ReleaseExe)
 $ErrorActionPreference = 'Stop'
 if (!$IsMacOS -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'Arm64') {
     throw 'Run on Apple Silicon.'
@@ -9,7 +9,8 @@ $tools = "$PSScriptRoot/UnityDialog"
 $out = "$root/artifacts/mac-host-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $out | Out-Null
 $debug = "$tools/src/Cli/bin/Debug/net10.0/unity-dialog"
-$release = "$tools/src/Cli/bin/Release/net10.0/osx-arm64/unity-dialog"
+$release = if ($ReleaseExe) { (Resolve-Path -LiteralPath $ReleaseExe).Path }
+    else { "$tools/src/Cli/bin/Release/net10.0/osx-arm64/unity-dialog" }
 $probe = "$tools/tests/MacHost/bin/Debug/net10.0/MacProbe.dll"
 clang -fobjc-arc -Wall -Werror -framework AppKit "$tools/tests/MacHost/main.m" -o "$out/UpeTestHost"
 if ($LASTEXITCODE) { throw 'Host compile failed' }
@@ -17,8 +18,10 @@ foreach ($project in 'src/Cli/Cli.csproj','tests/MacHost/MacProbe.csproj') {
     dotnet build "$tools/$project" -c Debug -m:1 -p:UseSharedCompilation=false
     if ($LASTEXITCODE) { throw "Build failed: $project" }
 }
-dotnet build "$tools/src/Cli/Cli.csproj" -r osx-arm64 -c Release -m:1 -p:UseSharedCompilation=false
-if ($LASTEXITCODE) { throw 'Release build failed' }
+if (!$ReleaseExe) {
+    dotnet build "$tools/src/Cli/Cli.csproj" -r osx-arm64 -c Release -m:1 -p:UseSharedCompilation=false
+    if ($LASTEXITCODE) { throw 'Release build failed' }
+}
 dotnet $probe --receipts
 if ($LASTEXITCODE) { throw 'Cross-process dispatch test failed' }
 dotnet $probe --supervisor
@@ -77,7 +80,9 @@ Write-Output 'PASS independent host deadline'
 $first = Start-MacFixture follow
 $initial = Get-MacFocus follow
 $rejected = Invoke-MacCheck 3 $release @('list','--pid',$first.Id)
-if ($rejected.code -ne 'NOT_FOUND' -or $rejected.dispatched -ne $false) { throw 'Release allowed host' }
+if ($first.HasExited -or $rejected.code -ne 'NOT_FOUND' -or $rejected.dispatched -ne $false) {
+    throw 'Release rejection of a live fixture was not verified'
+}
 Write-Output 'PASS Release rejected fixture'
 dotnet $probe $first.Id
 $probeCode = $LASTEXITCODE

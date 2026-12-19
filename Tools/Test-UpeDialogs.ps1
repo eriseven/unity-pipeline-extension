@@ -65,18 +65,19 @@ foreach ($case in $Cases) {
         !$d.message.Contains($runId) -or $choice.Count -ne 1 -or !$choice[0].enabled) {
         throw "Unexpected dialog. Do not replay. $($observed.code) $($d.title) $($d.buttons.label)"
     }
-    if ($IsMacOS) {
-        # Let AppKit finish presenting the window. Recheck the original token,
-        # including its native identity, before the single permitted dispatch.
-        Start-Sleep -Milliseconds 250
-        $check = & $Exe inspect $d.dialogId --pid $editorPid --project-path $projectPath --json | ConvertFrom-Json
-        if ($LASTEXITCODE -or $check.target.session -ne $target.target.session -or
-            $check.dialogs.Count -ne 1 -or !$check.dialogs[0].topmost -or
-            $check.dialogs[0].dialogId -cne $d.dialogId) { throw "Unstable dialog: $($check.code)" }
-    }
+    if ($IsMacOS) { Start-Sleep -Milliseconds 250 } # Allow AppKit to finish presenting.
+    # Recheck identity and session on both platforms before the single dispatch.
+    $check = & $Exe inspect $d.dialogId --pid $editorPid --project-path $projectPath --json | ConvertFrom-Json
+    if ($LASTEXITCODE -or $check.target.pid -ne $editorPid -or $check.target.session -ne $target.target.session -or
+        $check.dialogs.Count -ne 1 -or !$check.dialogs[0].topmost -or
+        $check.dialogs[0].dialogId -cne $d.dialogId) { throw "Unstable dialog: $($check.code)" }
     # Only unique per-run disposable fixture data can reach this point.
-    $action = & $Exe answer $d.dialogId --pid $editorPid --button-id $choice[0].buttonId --allow-data-loss --json | ConvertFrom-Json
-    if ($LASTEXITCODE -or !$action.verified) { throw "Inspect original action: $($action.code)" }
+    $consent = @()
+    if ($choice[0].risk -ne 'normal') { $consent += '--allow-data-loss' }
+    $action = & $Exe answer $d.dialogId --pid $editorPid --project-path $projectPath --button-id $choice[0].buttonId @consent --json | ConvertFrom-Json
+    if ($LASTEXITCODE -or !$action.verified -or !$action.dispatched -or $action.code -ne 'DIALOG_CLOSED') {
+        throw "Inspect original action: $($action.code)"
+    }
     $report = Invoke-LabCommand upe.probe report --run-id $runId
     Write-Output ($report | ConvertTo-Json -Compress)
     if ($report.state -ne 'returned' -or $report.count -ne 1 -or $report.other -ne 0 -or $report.value -ne 'Probe') {

@@ -1,8 +1,111 @@
 # UPE 开发验证记录
 
+## M5 · 2026-12-19 Windows x64 · 0.4.0-preview.1
+
+**Windows 候选通过。双平台 M5 尚未通过。** 本轮使用 `2bfc6752d2de0086ab6cf1ff39f906c1b42040fa` 上的工作区，开始时 Git 干净。未提交、推送、打标签或发布。环境为 Windows x64 10.0.26300、PowerShell 7.6.11、.NET SDK 10.0.405、运行时包 10.0.16、npm 10.9.2、bsdtar 3.8.9、Unity CLI 1.4.0。两台编辑器实例均运行在交互式桌面，未使用批处理代替交互。
+
+### 本轮产物
+
+路径相对仓库根目录。测试工程两份 `Packages/upe.tgz` 均与第一行逐字节一致。归档含 76 个文件、36 个唯一 GUID，MIT、双平台运行时许可、技能、示例、程序集和元数据逐文件校验通过。实际 ZIP 恰含 EXE、校验文件、LICENSE.md、ThirdPartyNotices.txt，4/4 与包源一致。两项 SHA256SUMS 均重算通过。
+
+| 路径 | SHA-256 |
+|---|---|
+| `dist/windows-m5/com.eriseven.unity-pipeline-extension-0.4.0-preview.1.tgz` | `F4F05A66BA9AA7D4C2ACCEA485BFD375817DB0FEEE4DEB6D904A2B178118B7A8` |
+| `dist/windows-m5/unity-dialog-win-x64.zip` | `E17AAFEEA6BEFF9F254779D37953B476722234B2E9B13C66937AAA999F43DA8A` |
+| `dist/windows-m5/SHA256SUMS` | `1A9D5CA451CCF5DE257CDAB63D190FD95323BE5CDABDF57E75B035D2069DA9A7` |
+| `Tools~/win-x64/unity-dialog.exe`（包内、ZIP 和安装后） | `21FD6F1C94E5962336A1ECE76BA92180B97302F36176F2E58C2AAD4ACED0863A` |
+| `Tools~/osx-arm64/unity-dialog`（与 r4 相同） | `6A4F513B268C1CFE4ECBF99ED441AFFC8570027F820DF4B7DA265777E1001770` |
+
+### 故障与回归
+
+- 基线的 0.3.0 Windows EXE 与旧校验文件匹配，原检查误放行。原生重建后，构建脚本对比 doctor 与 UPM 版本，打包检查读取 Windows PE 产品版本，忽略 `+` 后的构建元数据。用旧 EXE 和对应 SHA-256 替换临时副本后实测拒绝。未在 Windows 重建或替换任何 Mac 文件。
+- 沙箱内发布首次还原因 NuGet 审计缓存访问受限报 NU1900。获准在桌面环境执行后正常还原，未关闭审计。后续暴露 WindowsDesktop 许可收集失败。核对原始 nupkg 确认该版本只有 LICENSE。修复为核对压缩包是否确实未提供单独声明，保留 Core 的 LICENSE 和 THIRD-PARTY-NOTICES 及 Desktop 的 LICENSE。重新生成声明的 SHA-256 仍为 `82710EEDAB5B3F7DB5C6485AF6ABE66B639B64BFD01F8F2C63A1044741D6556E`。
+- Git 中 Mac 工具为 100755，Windows 的原始 npm 归档只有 0644。发布脚本在 tar 中恢复 0755，验证器拒绝未修复的原始归档。实际 tgz 的 `tar -tvf` 为 `-rwxr-xr-x`。完整构建和另一个目录的 `-PackageOnly` 哈希相同。
+- 新增安装器异常测试，覆盖错配或缺失的校验文件、源文件消失、保留旧安装和无临时副本残留。宿主脚本可实测 Release 拒绝，弹窗脚本将 inspect 复核扩展到 Windows，同时限制授权标志。新增 Windows 安装脚本通过真实菜单重定向两个安装实例，每次 UI 提交前再次核对隔离路径。
+
+### 实测结果
+
+| 检查 | Unity 2022.3.62f3 | Unity 6000.6.9f1 |
+|---|---|---|
+| 工程 / 进程 | UpeLabM5Win22 / 146356 | UpeLabM5Win6 / 230948 |
+| UPM / Pipeline | local-tarball 0.4.0-preview.1，移植版 1.1.0，Test Framework 1.4.6 | 同一 tgz，官方 registry 1.1.0，Test Framework 1.8.0 |
+| EditMode Upe.Tests | 18/18 | 18/18 |
+| Editor / Extended | 通过，GUI zoom 1 和 2，pixelScale 1.25 | 通过，GUI zoom 1 和 2，pixelScale 1.25 |
+| D03、D01、D02 | ZIP 5/5，安装版 5/5 | ZIP 5/5，安装版 5/5 |
+| D04 读检查耗时，ZIP / 安装版 | 2861 / 2968 ms | 2774 / 2942 ms |
+| D08 代码加载计数 | 1 → 2 → 3 | 1 → 2 → 3 |
+| 安装、升级、Skill、卸载 | 通过 | 通过 |
+| Greeting Window | Hello, Ada! | Hello, Ada! |
+| StandaloneWindows64 | build_6a2856cdd0e2，127 个文件 | build_350c1da7739c，184 个文件 |
+| 退出前控制台实际计数 | 0 错误、0 警告，编译正常 | 0 错误、0 警告，编译正常 |
+
+- Windows Debug 构建 0 警告、0 错误，单元 11/11，JSON v1 样例 9/9。D05–D07 在构建前后两轮通过。跨 PID、旧令牌和重复应答拒绝，跟进框单独处理，对照未变。后台取消和空闲超时通过。12 秒阻塞返回 UNKNOWN_OUTCOME，日志仅 ready → cancel → resumed 一次。并发互斥、授权和重放另有单元测试。Release 对实时 Debug 宿主返回 3 / NOT_FOUND。两个 Unity 工程与对方 PID 混用都返回 3 / STALE_TARGET，未分发。
+- 在进程级 PATH 仅含 Windows 系统目录、DOTNET_ROOT 和 DOTNET_ROOT_X64 指向不存在目录时，用 ZIP 解压的绝对路径运行 doctor。主机跟踪确认 Single-File 和 self-contained，返回 ok、interactive=true、0.4.0-preview.1、X64、windows-uia。本机有 SDK，未在无 SDK 的全新系统上另测。
+- 同名窗口目标写入 Probe 后计数 1，对照保持空值和 0。隐藏、禁用、重名、错误 ID 均零提交。密码脱敏、Toggle、Mobile、滚动 60、虚拟列表第 90 行和旧行拒绝通过。IMGUI 每个缩放只提交一次，改标题、旧帧、改布局、失焦和越界拒绝。未切换物理 DPI。
+- 20 次真实弹窗应答均先按目标和 runId 校验，再 inspect 并单次 answer，回读提交 1、对照 0。Question 取消返回 false，Cancel 保留脏状态和磁盘原值，Save 落盘且清除脏状态，Ignore 保留内存值，Reload 读取外部值。各分支恢复原场景和哈希。D04 四轮均为 5 / UNSUPPORTED、零按钮并自恢复。D08 四轮均为 5 / UNSUPPORTED、未分发、原会话 ready，后续命令可用。
+- 在菜单执行 Install skill、Install、Refresh、Replace skill 和 Replace。重复安装时按钮禁用，确认框 Cancel 保留旧 EXE 和本地技能编辑，确认后从 0.3.0 升级。Show bundled skill 在资源管理器选中包内 SKILL.md。校验错误、损坏及检查后修改保护由 EditMode 覆盖。两份独立安装均在无 PATH 时找到工具。沙箱内另用实际 USERPROFILE 回退，doctor 成功，list 返回 4 / ACCESS_DENIED，错误契约通过且未分发。授权桌面按项目确认 PID，随后完成真实 inspect 和应答。**未在新 Agent 会话中验证自动触发**，本轮使用显式技能。未改真实用户工具、技能、全局 PATH 或安全策略。
+- 两次 Player 构建均 Succeeded，0 警告、0 错误。递归按文件名检查，均未包含 Upe.*、unity-dialog、UIAutomation、WindowsBase 或 PresentationFramework。2022.3 启动时有一条 default-2022.dwlt 缺少其他窗口的布局警告，退出前 groundTruth 为零。未更改全局布局设置。
+
+### 命令与清理
+
+从仓库根目录运行。以下按步骤汇总，两个工程分别执行第二段。脚本中另传 `--caller plugin --skill unity-pipeline`。旧版在打包前复制到本轮临时目录。首次失败未生成 dist 目录，修复后使用原计划构建名。重跑请换新名称。
+
+```powershell
+dotnet build Tools/UnityDialog/UnityDialog.slnx -m:1
+dotnet test Tools/UnityDialog/tests/Tests.csproj --no-build
+./Tools/Test-UpeContracts.ps1
+./Tools/Test-UpeHost.ps1
+./Tools/Publish-Upe.ps1 -BuildName windows-m5
+./Tools/Publish-Upe.ps1 -PackageOnly -BuildName windows-m5-check
+$archive = (Get-Item ./dist/windows-m5/*.tgz).FullName
+$zip = './dist/windows-m5/unity-dialog-win-x64.zip'
+./Tools/Test-UpePackage.ps1 -Archive $archive -WindowsZip $zip
+tar -tvf $archive
+Expand-Archive $zip -DestinationPath ./Library/M5Win/zip
+$exe = (Resolve-Path ./Library/M5Win/zip/unity-dialog/unity-dialog.exe).Path
+& $exe doctor --json
+./Tools/Test-UpeHost.ps1 -ReleaseExe $exe
+$a = ./Tools/New-UpeLab.ps1 -Name UpeLabM5Win22 -Archive $archive -BackportProject E:/source/unity-cli-test
+$b = ./Tools/New-UpeLab.ps1 -Name UpeLabM5Win6 -Archive $archive
+unity --non-interactive open $a --editor-version 2022.3.62f3 --architecture x86_64
+unity --non-interactive open $b --editor-version 6000.6.9f1 --architecture x86_64
+unity pipeline editors --json
+```
+
+```powershell
+unity status --project-path $lab --until-ready --timeout 180
+unity --json command console status --project-path $lab
+unity --json command editor status --project-path $lab
+unity --json command scene list_open --project-path $lab
+unity --json command editor set_auto_tick --enabled true --project-path $lab
+unity command --query 'upe\.' --project-path $lab
+unity --json command test run --project-path $lab -- --mode editor --filter-type assembly --filter Upe.Tests
+./Tools/Test-UpeEditor.ps1 -Project $lab
+./Tools/Test-UpeExtended.ps1 -Project $lab
+# A 通过 script eval 在空工程中保存默认场景，B 用 scene open 打开已有 SampleScene
+./Tools/Test-UpeDialogs.ps1 -Project $lab -Exe $exe
+./Tools/Test-UpeBlocking.ps1 -Project $lab -Exe $exe
+./Tools/Test-UpeWindowsInstall.ps1 -Project $lab -PreviousTool ./Library/M5Win/old.exe -Exe $exe -TestInteraction
+# script eval 调用 Sample.FindByPackage、Import 和 ExecuteMenuItem，再执行离线手册示例
+unity --json command build run --dry-run true --output-path Builds/Check/UpePlayer.exe --project-path $lab
+unity --json command build run --confirm true --output-path Builds/Check/UpePlayer.exe --project-path $lab
+unity --json command build status --id $buildId --project-path $lab
+Get-ChildItem "$lab/Builds/Check" -Recurse -File | Where-Object Name -Match 'Upe\.|unity-dialog|UIAutomation|WindowsBase|PresentationFramework'
+# 核对哈希与空闲状态后用 script eval --file Library/RestoreM5.cs 恢复，再检查场景和控制台
+unity --json command editor set_auto_tick --enabled false --project-path $lab
+unity --json command console status --project-path $lab
+unity --json command editor quit --project-path $lab
+```
+
+初始场景均为未命名、干净、两个根对象。A 的临时 SampleScene 和 B 自带场景退出测试前的 SHA-256 分别为 `B46B135AA6AC678BD861C6F8CCA717ABB86396020AC424085A7D189AD7D50332` 和 `07FCE8B04804DDCCB3026DB5B43D8DC41BA138E49D50D36A5C24877081EACDCA`，与开始一致。恢复默认未命名场景，移除导入示例与临时场景，确认无 Upe 窗口、弹窗或脏场景。两边 auto-tick 均由 false 暂开再恢复 false，Play Mode 已停止。正常退出返回 exitCode 0，saved 和 discarded 均为空。未留下本轮 Unity、宿主、CLI 或工程锁。已清理两个实验工程、临时用户目录、重复构建和中间副本。保留 `dist/windows-m5/` 和本机 `artifacts/windows-m5-evidence/` 中的测试明细、锁文件、运行记录、哈希及清理日志。
+
+CLI 参考了本地 `projects-templates.md`、`editors-install.md`、`diagnostics-maintenance.md`、`common-workflows.md`、`build-run-test.md`。Pipeline 1.1.0 参考了 `connectivity.md` 和 commands 下的 `scripts.md`、`build-and-compilation.md`、`editor-lifecycle-and-observability.md`、`scenes.md`、`runtime.md`。
+
+**未执行**　未在 Mac 上验证本轮组合包的安装、签名、执行权限和 AX 行为，也未在 Windows 上生成 Mac 独立包。历史 M0–M4 仅供对照。参见[后续复验与正式版条件](windows-release-acceptance.md)。
+
 ## 阶段 D · macOS arm64
 
-按[开发计划](macos-arm64-plan.md)执行。M0–M4 已通过，Apple Silicon 本机开发完成。当前候选为 `dist/mac-preview-r4`。默认开源渠道采用 Ad Hoc 临时签名，未经 Apple 公证。[M5 Windows 实机回归与最终组合包验收](windows-release-acceptance.md) 已单独跟踪，尚未通过。M6 和 Intel Mac 均不计入本表。
+按[开发计划](macos-arm64-plan.md)执行。M0–M4 已通过，Apple Silicon 本机开发完成。下表记录历史候选 `dist/mac-preview-r4`。默认开源渠道采用 Ad Hoc 临时签名，未经 Apple 公证。[M5](windows-release-acceptance.md) 的 Windows 回归已通过，最终组合包待 Apple Silicon 复验。M6 和 Intel Mac 均不计入本表。
 
 | 任务 | 状态 | 需要留存的证据 |
 |---|---|---|

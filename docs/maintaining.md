@@ -23,7 +23,7 @@ When moving a Unity asset, move its existing `.meta` with it. Import new files i
 
 ## Build and verify a package
 
-Use PowerShell 7, npm and tar. Run commands from the repository root. The package ID and version come from [package.json](../Packages/com.eriseven.unity-pipeline-extension/package.json). Start with an unused build directory.
+Use PowerShell 7.3 or newer (`System.Formats.Tar`), npm and tar. Run commands from the repository root. The package ID and version come from [package.json](../Packages/com.eriseven.unity-pipeline-extension/package.json). Start with an unused build directory.
 
 ```powershell
 ./Tools/Test-UpeContracts.ps1
@@ -35,7 +35,9 @@ Get-FileHash $archive -Algorithm SHA256
 Get-Content ./dist/candidate/SHA256SUMS
 ```
 
-The package-only path skips .NET. It checks the manifest, changelog, samples, GUIDs, Editor assembly constraints and actual tar entries. A failed build may leave a partial directory. Use a new build name on the next attempt. With no explicit build name, `-PackageOnly` uses the manifest version.
+The package-only path needs no .NET SDK and runs neither payload. It reads the Windows PE product version, ignoring build metadata after `+`. A stale EXE with a matching checksum still fails. Update both platforms from the same version before assembling a release. Each native build checks its own `doctor` version against the UPM manifest.
+
+Windows npm drops the Mac execute bit. The publisher restores mode `0755` on the Mac executable in the tar stream. Verification checks the manifest, changelog, samples, GUIDs, Editor assembly constraints, entry types, paths, file contents and that mode. Check the signature and launch the extracted tool on Apple Silicon separately. A failed build may leave a partial directory. Use a new build name on the next attempt. With no explicit build name, `-PackageOnly` uses the manifest version.
 
 ## Test both Editors
 
@@ -103,7 +105,9 @@ After the host tests and access checks succeed, open a clean SampleScene in this
 
 For a channel requiring Developer ID, use `-SigningIdentity` on the full build with a Developer ID Application identity, complete Apple notarization, and verify the downloaded artifacts. Update the installer and package documentation to reflect that build. Repackage, recalculate hashes and repeat acceptance tests after changing the executable. Only describe a build as notarized after verifying it.
 
-The separate [M5 release checklist](windows-release-acceptance.md) requires Windows x64 interactive regression before release. Rebuild the Windows tool on Windows and run the host, installer, Editor and affected native cases. Verify both payloads and the final combined tgz on their target platforms.
+The [M5 release checklist](windows-release-acceptance.md) tracks the exact combined archive. Windows passed for the 0.4.0-preview.1 candidate. Its Apple Silicon run is pending. Preserve the archive bytes across machines, including the Windows-built tar headers.
+
+For the [M5 handoff](macos-m5-handoff.md), use a fresh Git checkout. Two generated Windows files have explicit CRLF checkout rules so their bytes match the Windows ZIP and tgz even on Mac. A previous checkout can retain LF for unchanged files after a pull. The handoff script verifies the original transfer and archives before any interactive tests. Pass the verified Mac binary to `Test-UpeMacHost.ps1 -ReleaseExe` to test rejection of the live fixture with the actual candidate.
 
 ## Distribute a release
 
@@ -124,18 +128,27 @@ dotnet build Tools/UnityDialog/UnityDialog.slnx -m:1
 dotnet test Tools/UnityDialog/tests/Tests.csproj --no-build
 ./Tools/Test-UpeHost.ps1
 ./Tools/Publish-Upe.ps1 -BuildName windows
+$archive = (Get-Item ./dist/windows/*.tgz).FullName
+./Tools/Test-UpePackage.ps1 -Archive $archive -WindowsZip ./dist/windows/unity-dialog-win-x64.zip
 Expand-Archive ./dist/windows/unity-dialog-win-x64.zip -DestinationPath ./Library/UpeWindows
-$exe = './Library/UpeWindows/unity-dialog/unity-dialog.exe'
+$exe = (Resolve-Path ./Library/UpeWindows/unity-dialog/unity-dialog.exe).Path
 & $exe doctor --json
+./Tools/Test-UpeHost.ps1 -ReleaseExe $exe
 ```
 
-For the full native regression, use a fresh Unity 6 lab, open its SampleScene and run the following with English dialog labels. The tests deliberately raise dialogs and can save or reload disposable test scenes. For a background Editor, record the previous auto-tick setting, temporarily enable it and restore it after the test to allow queued callbacks to run.
+The .NET 10.0.16 Windows Desktop runtime pack contains only LICENSE. When its separate notices file is absent, the build checks the original NuGet archive before accepting that layout. Keep the runtime packs and their nupkg files together. The Core runtime license and notices remain required.
+
+For the full native regression, use both fresh labs above with English labels. In the empty backport lab, save the initial clean default scene as `Assets/Scenes/SampleScene.unity` first. The tests deliberately raise dialogs and can save or reload disposable test scenes. Record the previous auto-tick setting, temporarily enable it and restore it after the test to allow queued callbacks to run.
 
 ```powershell
-unity --json command scene open --path Assets/Scenes/SampleScene.unity --project-path $official
-./Tools/Test-UpeDialogs.ps1 -Project $official -Exe $exe
-./Tools/Test-UpeBlocking.ps1 -Project $official -Exe $exe
+$lab = $official # repeat with $legacy
+unity --json command scene open --path Assets/Scenes/SampleScene.unity --project-path $lab
+./Tools/Test-UpeDialogs.ps1 -Project $lab -Exe $exe
+./Tools/Test-UpeBlocking.ps1 -Project $lab -Exe $exe
+./Tools/Test-UpeWindowsInstall.ps1 -Project $lab -PreviousTool $previousWindowsBuild -Exe $exe -TestInteraction
 ```
+
+Set `$previousWindowsBuild` to a trusted, different local release saved before the rebuild. The Windows check opens the actual setup menu and redirects the two installers into a fresh lab profile. It tests installation, cancellation, confirmed replacement, Explorer selection, lookup without PATH and removal. With `-TestInteraction` it reruns Dialogs and Blocking from the installed copy. Keep the lab available until it finishes. Automatic agent selection requires a separate test in a fresh agent session.
 
 If interrupted, inspect the current dialog and test run ID before cleanup. Once the action has finished, call `unity command upe.probe cleanup --run-id <run-id> --project-path <lab>` for that run.
 

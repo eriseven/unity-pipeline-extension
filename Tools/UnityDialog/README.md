@@ -6,6 +6,8 @@ Optional standalone tool for standard native Unity Editor message boxes in the s
 
 ## Windows x64 setup
 
+Upgrading from 0.3.0? Click **Refresh**, check the install path and confirm **Replace**. Run `doctor --json` and verify version `0.4.0-preview.1`, architecture `X64` and backend `windows-uia`.
+
 Open **Window → Unity Pipeline Extension → Unity Dialog** and click **Install**. Use **Copy command** for an absolute PowerShell command. The standalone ZIP also contains the same single executable. Keep its notices for redistribution.
 
 Codex users can select **Install skill** in the same window for [PATH-independent discovery](../../Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#optional-agent-skill). To use the short commands below manually, add the installed directory to the current PowerShell session only.

@@ -70,6 +70,24 @@ namespace Upe.Tests
         }
 
         [Test]
+        public void MissingOrInvalidChecksumAndMissingSourcePreserveInstallation()
+        {
+            var first = installer.CheckBundle();
+            installer.Install(first, null);
+            WriteBundle("version 2");
+            var second = installer.CheckBundle();
+            var checksum = installer.Source + ".sha256";
+            File.WriteAllText(checksum, first);
+            Assert.Throws<InvalidDataException>(() => installer.CheckBundle());
+            File.Delete(checksum);
+            Assert.Throws<FileNotFoundException>(() => installer.CheckBundle());
+            File.Delete(installer.Source);
+            Assert.Throws<FileNotFoundException>(() => installer.Install(second, first));
+            Assert.AreEqual(first, installer.InstalledDigest());
+            Assert.AreEqual(1, Directory.GetFiles(Path.GetDirectoryName(installer.Destination)).Length);
+        }
+
+        [Test]
         public void CorruptBundleCannotReplaceExistingFile()
         {
             var first = installer.CheckBundle();

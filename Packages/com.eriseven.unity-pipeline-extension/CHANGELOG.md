@@ -3,7 +3,8 @@
 ## [0.4.0-preview.1] - 2026-12-19
 
 - Add an Apple Silicon preview of Unity Dialog, its offline installer and zsh instructions. Verified native question, save and reload dialogs locally on arm64 Unity 6000.6.9f1. The default build uses ad hoc signing without Apple notarization. The installer includes English and Chinese first-launch and Accessibility guidance.
-- Separate the .NET dialog tests from the Windows backend. Preserve the Windows x64 payload.
+- Separate the .NET dialog tests from the Windows backend. Rebuild the self-contained Windows x64 tool for 0.4.0-preview.1.
+- Reject mismatched Windows tool versions during packaging and preserve the Mac executable bit in archives built on Windows.
 
 ## [0.3.0] - 2026-12-19
 

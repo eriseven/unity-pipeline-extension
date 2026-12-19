@@ -1,7 +1,11 @@
-# Validate the source and, optionally, the file list that consumers actually receive.
+#requires -Version 7.3
+using namespace System.Formats.Tar
+using namespace System.IO.Compression
+# Validate the source and, optionally, the files that consumers actually receive.
 param(
     [string]$Package = "$PSScriptRoot/../Packages/com.eriseven.unity-pipeline-extension",
-    [string]$Archive
+    [string]$Archive,
+    [string]$WindowsZip
 )
 $ErrorActionPreference = 'Stop'
 $Package = (Resolve-Path -LiteralPath $Package).Path
@@ -64,45 +68,69 @@ $files = foreach ($entry in Get-ChildItem -LiteralPath $Package -Recurse) {
 foreach ($path in $expected) {
     if ("package/$path" -cnotin $files) { throw "Missing $path" }
 }
-$digests = @{}
 foreach ($payload in $payloads) {
     $digest = (Get-Content -LiteralPath "$Package/$payload.sha256" -Raw).Trim()
     if ($digest -cne (Get-FileHash -LiteralPath "$Package/$payload" -Algorithm SHA256).Hash) {
         throw "Bundled $payload failed SHA-256 verification."
     }
-    $digests[$payload] = $digest
 }
+# Read the .NET apphost's UTF-16 version resource even on Mac. Never execute
+# a prebuilt payload for package-only checks. Ignore the SDK's own version.
+$win = "$Package/Tools~/win-x64"
+if (!(Select-String -LiteralPath "$win/ThirdPartyNotices.txt" -Pattern '^Microsoft\.WindowsDesktop\.App\.Runtime\.win-x64 ' -Quiet)) {
+    throw 'Windows Desktop notices missing.'
+}
+$pe = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead("$win/unity-dialog.exe"))
+try {
+    $resources = $pe.PEHeaders.PEHeader.ResourceTableDirectory
+    $section = $pe.GetSectionData($resources.RelativeVirtualAddress)
+    $strings = [Text.Encoding]::Unicode.GetString([byte[]]$section.GetContent(0, $resources.Size))
+    if ($strings -cnotmatch "ProductVersion\x00+$version(?:\+[^\x00]+)?\x00" -or
+        ($IsWindows -and [Diagnostics.FileVersionInfo]::GetVersionInfo("$win/unity-dialog.exe").ProductVersion.Split('+')[0] -cne $manifest.version)) {
+        throw "Windows unity-dialog ProductVersion must match $($manifest.version). Rebuild it on Windows."
+    }
+} finally { $pe.Dispose() }
 foreach ($asmdef in Get-ChildItem -LiteralPath $Package -Filter '*.asmdef' -Recurse) {
     $definition = Get-Content $asmdef.FullName -Raw | ConvertFrom-Json
     if (($definition.includePlatforms -join ',') -cne 'Editor') { throw "Expected Editor-only assembly: $asmdef" }
 }
 if ($Archive) {
-    $actual = tar -tf $Archive
-    if ($LASTEXITCODE) { throw 'Cannot read archive.' }
+    $stream = [GZipStream]::new([IO.File]::OpenRead((Resolve-Path -LiteralPath $Archive).Path), [CompressionMode]::Decompress)
+    $reader = [TarReader]::new($stream)
+    $actual = try {
+        while ($entry = $reader.GetNextEntry()) {
+            $path = $entry.Name
+            if ($entry.EntryType -ne 'RegularFile' -or $path -cnotin $files) { throw "Unexpected entry: $path" }
+            if ($path -ceq 'package/Tools~/osx-arm64/unity-dialog' -and [int]$entry.Mode -ne 493) {
+                throw 'Expected Mac executable mode 0755.'
+            }
+            $source = Join-Path $Package $path.Substring('package/'.Length)
+            $data = $entry.DataStream ?? [IO.Stream]::Null
+            if ((Get-FileHash -InputStream $data).Hash -cne (Get-FileHash -LiteralPath $source).Hash) {
+                throw "Archive content mismatch: $path"
+            }
+            $path
+        }
+    } finally { $reader.Dispose() }
     $diff = Compare-Object $files $actual -CaseSensitive
     if ($diff) { throw "Archive file mismatch: $($diff.InputObject -join ', ')" }
-    $packed = tar -xOf $Archive package/package.json | ConvertFrom-Json
-    if ($LASTEXITCODE -or $packed.name -cne $manifest.name -or $packed.version -cne $manifest.version) {
-        throw 'Archive manifest mismatch.'
-    }
-    foreach ($payload in $payloads) {
-        $digest = $digests[$payload]
-        # Read the binary stream directly. PowerShell text pipelines can corrupt native output.
-        $start = [Diagnostics.ProcessStartInfo]::new('tar')
-        $start.UseShellExecute = $false
-        $start.RedirectStandardOutput = $true
-        $start.CreateNoWindow = $true
-        foreach ($arg in '-xOf', (Resolve-Path -LiteralPath $Archive).Path, "package/$payload") {
-            $start.ArgumentList.Add($arg)
+}
+if ($WindowsZip) {
+    $zip = [ZipFile]::OpenRead((Resolve-Path -LiteralPath $WindowsZip).Path)
+    try {
+        $names = @('LICENSE.md','ThirdPartyNotices.txt','unity-dialog.exe','unity-dialog.exe.sha256')
+        $paths = $names | ForEach-Object { "unity-dialog/$_" }
+        if (Compare-Object $paths $zip.Entries.FullName -CaseSensitive) { throw 'Windows ZIP file mismatch.' }
+        foreach ($name in $names) {
+            $source = if ($name -eq 'LICENSE.md') { "$Package/$name" } else { "$win/$name" }
+            $data = $zip.GetEntry("unity-dialog/$name").Open()
+            try {
+                if ((Get-FileHash -InputStream $data).Hash -cne (Get-FileHash -LiteralPath $source).Hash) {
+                    throw "Windows ZIP content mismatch: $name"
+                }
+            } finally { $data.Dispose() }
         }
-        $reader = [Diagnostics.Process]::Start($start)
-        try {
-            $actualDigest = (Get-FileHash -InputStream $reader.StandardOutput.BaseStream -Algorithm SHA256).Hash
-            $reader.WaitForExit()
-            if ($reader.ExitCode -or $actualDigest -cne $digest) { throw 'Archive executable mismatch.' }
-        } finally { $reader.Dispose() }
-        $packedDigest = tar -xOf $Archive "package/$payload.sha256"
-        if ($LASTEXITCODE -or $packedDigest -cne $digest) { throw 'Archive checksum mismatch.' }
-    }
+    } finally { $zip.Dispose() }
+    Write-Output 'PASS Windows ZIP matches package (4 files)'
 }
 Write-Output "PASS $($manifest.name)@$($manifest.version) ($($files.Count) files, $($guids.Count) GUIDs)"

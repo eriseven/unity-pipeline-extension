@@ -61,6 +61,8 @@ Choose **Window → Unity Pipeline Extension → Unity Dialog → Install**, the
 
 ## Unity Dialog on Windows
 
+Upgrading from 0.3.0? Click **Refresh**, check the install path and confirm **Replace**. Run `doctor --json` and verify version `0.4.0-preview.1`, architecture `X64` and backend `windows-uia`.
+
 The package includes a self-contained Windows x64 executable for [native message boxes](Tools/UnityDialog/README.md). Before a dialog blocks the Editor, open **Window → Unity Pipeline Extension → Unity Dialog**. Click **Install**, then **Copy command** and paste into PowerShell to run the health check. This menu works without Pipeline.
 
 The installer verifies SHA-256 and copies the tool to `%LOCALAPPDATA%\UnityPipelineExtension\bin\unity-dialog.exe`. It does not launch the tool, change PATH or download anything. All projects for this Windows user share that copy. After a package update, use **Refresh** and confirm **Replace** if needed. [Removal instructions](Packages/com.eriseven.unity-pipeline-extension/Documentation~/index.md#unity-dialog-on-windows).
@@ -75,7 +77,7 @@ To build the Mac tool from reviewed source, install PowerShell 7 and the .NET 10
 
 ## Build the UPM package
 
-From the repository root with PowerShell 7, npm and tar available, run
+From the repository root with PowerShell 7.3+, npm and tar available, run
 
 ```powershell
 ./Tools/Publish-Upe.ps1 -PackageOnly

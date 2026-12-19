@@ -31,7 +31,7 @@ Use **Refresh** and confirm **Replace** for a changed build or missing execute p
 On Windows x64, open **Window → Unity Pipeline Extension → Unity Dialog**. The installer works independently of the Pipeline commands. Open it before a modal window blocks the Editor.
 
 1. Click **Install** to copy the self-contained executable into the current user's local application data. The package includes the .NET runtime in this file. Importing the package alone never installs or launches it.
-2. Click **Copy command** and paste into PowerShell. The command runs `doctor --json`. Check for `status: "ok"` and `interactive: true`. **Show in Explorer** selects the installed file.
+2. Click **Copy command** and paste into PowerShell. The command runs `doctor --json`. Check for `status: "ok"`, `interactive: true`, version `0.4.0-preview.1`, architecture `X64` and backend `windows-uia`. If you still see `0.3.0`, use **Refresh** and review **Replace** before continuing. **Show in Explorer** selects the installed file.
 3. Run the following with the target Unity project open, from its root, in the same Windows user session.
 
 ```powershell

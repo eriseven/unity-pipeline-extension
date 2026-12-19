@@ -33,6 +33,8 @@ Choose **Window → Unity Pipeline Extension → Unity Dialog → Install**, the
 
 ## Install Unity Dialog on Windows
 
+Upgrading from 0.3.0? Click **Refresh**, check the install path and confirm **Replace**. Run `doctor --json` and verify version `0.4.0-preview.1`, architecture `X64` and backend `windows-uia`.
+
 Open **Window → Unity Pipeline Extension → Unity Dialog** and click **Install**. Choose **Copy command** and paste it into PowerShell to check the installation. No network access, .NET installation or PATH change is required. The [offline guide](Documentation~/index.md#unity-dialog-on-windows) covers replacement and removal.
 
 For Codex, click **Install skill** in the same window. Try `$unity-dialog Check this project for blocking dialogs without clicking anything.` See [skill setup](Documentation~/index.md#optional-agent-skill) for other clients, updates and removal.
