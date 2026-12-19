@@ -6,7 +6,6 @@ using Upe.Dialogs;
 
 internal static class Program
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly Option<int?> Pid = new("--pid");
     private static readonly Option<string> Project = new("--project-path");
     private static readonly Option<int> Timeout = new("--timeout") { DefaultValueFactory = _ => 30 };
@@ -24,9 +23,9 @@ internal static class Program
         new Command("answer") { Token, Pid, Project, ButtonId, Label, Allow }
     };
 
-    private static int Emit(object data, int code = 0)
+    private static int Emit<T>(T data, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, int code = 0)
     {
-        Console.WriteLine(JsonSerializer.Serialize(data, Json));
+        Console.WriteLine(JsonSerializer.Serialize(data, type));
         return code;
     }
 
@@ -44,12 +43,18 @@ internal static class Program
             var architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString();
             var interactive = Environment.UserInteractive;
             if (access == "denied")
-                return Emit(new { schemaVersion, status = "error", code = "ACCESS_DENIED",
-                    dispatched = false, verified = false, platform = Platform.Name, version, architecture,
-                    backend, interactive, access, remediation = "System Settings > Privacy & Security > Accessibility" }, 4);
-            return Emit(new { schemaVersion, status = "ok", platform = Platform.Name, version,
-                architecture, backend, interactive, access });
+                return Emit(new DeniedResponse(schemaVersion, "error", "ACCESS_DENIED", false, false,
+                    Platform.Name, version, architecture, backend, interactive, access,
+                    "System Settings > Privacy & Security > Accessibility"), WebJson.Default.DeniedResponse, 4);
+            return Emit(new DoctorResponse(schemaVersion, "ok", Platform.Name, version,
+                architecture, backend, interactive, access), WebJson.Default.DoctorResponse);
         }
+#if UPE_READ_ONLY
+        if (command == "answer") throw new Fault(5, "UNSUPPORTED");
+#endif
+#if UPE_AOT && !UPE_CLI_ONLY
+        using var client = new Upe.Dialogs.Windows.AutomationClient();
+#endif
         var target = Platform.Resolve(parsed.GetValue(Pid), parsed.GetValue(Project));
         var provider = Platform.Provider();
         var controller = new Controller(provider, Platform.State);
@@ -57,10 +62,10 @@ internal static class Program
         {
             var next = controller.Answer(target, parsed.GetRequiredValue(Token), parsed.GetValue(ButtonId),
                 parsed.GetValue(Label), parsed.GetValue(Allow));
-            return Emit(new { schemaVersion, status = next == null ? "verified" : "pending",
-                code = next == null ? "DIALOG_CLOSED" : "FOLLOWUP_DIALOG", dispatched = true,
-                verified = next == null, observed = new { previousClosed = next == null, nextDialogId = next?.DialogId },
-                nextAction = next == null ? "verify-business-state" : "inspect" }, next == null ? 0 : 7);
+            return Emit(new AnswerResponse(schemaVersion, next == null ? "verified" : "pending",
+                next == null ? "DIALOG_CLOSED" : "FOLLOWUP_DIALOG", true, next == null,
+                new(next == null, next?.DialogId), next == null ? "verify-business-state" : "inspect"),
+                WebJson.Default.AnswerResponse, next == null ? 0 : 7);
         }
         var timer = Stopwatch.StartNew();
         Dialog[] dialogs;
@@ -91,8 +96,8 @@ internal static class Program
             if (timer.Elapsed.TotalSeconds >= timeout) throw new Fault(6, "WAIT_TIMEOUT");
             Thread.Sleep(250);
         } while (true);
-        return Emit(new { schemaVersion, status = "ok", backend, coverage, dialogs,
-            target = new { pid = target.Pid, session = target.Started.ToString() } });
+        return Emit(new ListResponse(schemaVersion, "ok", backend, coverage, dialogs,
+            new(target.Pid, target.Started.ToString())), WebJson.Default.ListResponse);
     }
 
     private static int Supervise(string[] args, string command, int timeout)
@@ -114,12 +119,13 @@ internal static class Program
 #endif
         if (!process.WaitForExit(command == "wait" ? timeout * 1000 + 4000 : 9000))
         {
-            process.Kill();
+            try { process.Kill(); }
+            catch (InvalidOperationException) when (process.HasExited) { }
             if (command == "answer") throw new Fault(6, "UNKNOWN_OUTCOME", null);
             throw new Fault(6, "WAIT_TIMEOUT");
         }
         var text = response.GetAwaiter().GetResult();
-        if (string.IsNullOrWhiteSpace(text))
+        if (string.IsNullOrWhiteSpace(text) || process.ExitCode is < 0 or > 8)
             throw command == "answer" ? new Fault(6, "UNKNOWN_OUTCOME", null) : new Fault(8, "BACKEND_ERROR");
         Console.Write(text);
         return process.ExitCode;
@@ -153,6 +159,6 @@ internal static class Program
         }
     }
 
-    private static int Fail(Fault fault) => Emit(new { schemaVersion = 1, status = "error",
-        code = fault.Code, dispatched = fault.Dispatched, verified = false }, fault.Exit);
+    private static int Fail(Fault fault) => Emit(
+        new ErrorResponse(1, "error", fault.Code, fault.Dispatched, false), WebJson.Default.ErrorResponse, fault.Exit);
 }

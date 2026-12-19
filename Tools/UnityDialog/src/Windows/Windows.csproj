@@ -1,11 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
+    <UseWPF Condition="'$(UpeWindowsAot)' != 'true'">true</UseWPF>
     <AssemblyName>Upe.Dialogs.Windows</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Core/Core.csproj" />
-    <PackageReference Include="System.Management" Version="10.0.6" />
+    <PackageReference Condition="'$(UpeWindowsAot)' != 'true'" Include="System.Management" Version="10.0.6" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(UpeWindowsAot)' == 'true'">
+    <DefineConstants>$(DefineConstants);UPE_AOT</DefineConstants>
+    <DefineConstants Condition="'$(UpeStage)' == 'Full'">$(DefineConstants);UPE_ACTIONS</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UpeWindowsAot)' == 'true'">
+    <Compile Remove="WindowsProvider.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UpeWindowsAot)' != 'true'">
+    <Compile Remove="Aot/*.cs" />
   </ItemGroup>
 </Project>

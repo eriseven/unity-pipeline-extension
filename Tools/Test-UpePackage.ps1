@@ -5,7 +5,8 @@ using namespace System.IO.Compression
 param(
     [string]$Package = "$PSScriptRoot/../Packages/com.eriseven.unity-pipeline-extension",
     [string]$Archive,
-    [string]$WindowsZip
+    [string]$WindowsZip,
+    [switch]$WindowsAot
 )
 $ErrorActionPreference = 'Stop'
 $Package = (Resolve-Path -LiteralPath $Package).Path
@@ -77,7 +78,20 @@ foreach ($payload in $payloads) {
 # Read the .NET apphost's UTF-16 version resource even on Mac. Never execute
 # a prebuilt payload for package-only checks. Ignore the SDK's own version.
 $win = "$Package/Tools~/win-x64"
-if (!(Select-String -LiteralPath "$win/ThirdPartyNotices.txt" -Pattern '^Microsoft\.WindowsDesktop\.App\.Runtime\.win-x64 ' -Quiet)) {
+if ($WindowsAot) {
+    $noticeText=Get-Content "$win/ThirdPartyNotices.txt" -Raw
+    foreach ($component in 'Microsoft.NETCore.App.Runtime.NativeAOT.win-x64','Microsoft.DotNet.ILCompiler',
+        'runtime.win-x64.Microsoft.DotNet.ILCompiler','System.CommandLine') {
+        $pattern='(?m)^'+[regex]::Escape($component)+' \d+\.\d+\.\d+\r?\nMIT '
+        if ($noticeText -cnotmatch $pattern) { throw "Missing AOT notices for $component" }
+    }
+    if (!$noticeText.Contains('Permission is hereby granted') -or
+        $noticeText -cnotmatch '(?m)^Third-party notices [A-F0-9]{64}\r?\n' -or
+        $noticeText -cnotmatch '(?m)^Content-SHA256 ([A-F0-9]{64})\r?$') { throw 'Missing license or third-party text' }
+    $body=($noticeText -split '\r?\n',2)[1].Replace("`r`n","`n").TrimEnd()
+    $actualHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($body)))
+    if ($actualHash -cne $Matches[1]) { throw 'AOT notices checksum mismatch' }
+} elseif (!(Select-String -LiteralPath "$win/ThirdPartyNotices.txt" -Pattern '^Microsoft\.WindowsDesktop\.App\.Runtime\.win-x64 ' -Quiet)) {
     throw 'Windows Desktop notices missing.'
 }
 $pe = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead("$win/unity-dialog.exe"))
@@ -85,6 +99,31 @@ try {
     $resources = $pe.PEHeaders.PEHeader.ResourceTableDirectory
     $section = $pe.GetSectionData($resources.RelativeVirtualAddress)
     $strings = [Text.Encoding]::Unicode.GetString([byte[]]$section.GetContent(0, $resources.Size))
+    $aotProduct = $strings -cmatch 'ProductName\x00+Unity Dialog Native AOT Full Release\x00'
+    if ($WindowsAot.IsPresent -ne $aotProduct) { throw 'Windows backend or release configuration mismatch' }
+    if ($WindowsAot) {
+        if ($pe.PEHeaders.CoffHeader.Machine -ne 'Amd64' -or $pe.HasMetadata -or
+            (Get-Item "$win/unity-dialog.exe").Length -gt 10485760) { throw 'Expected native x64 EXE within limit' }
+        # IMAGE_IMPORT_DESCRIPTOR is 20 bytes. Reject any non-system dependency offline, also on Mac.
+        $directory=$pe.PEHeaders.PEHeader.ImportTableDirectory
+        $table=[byte[]]$pe.GetSectionData($directory.RelativeVirtualAddress).GetContent(0,$directory.Size)
+        $imports=@()
+        for ($i=0; $i+20 -le $table.Length; $i+=20) {
+            $rva=[BitConverter]::ToInt32($table,$i+12)
+            if (!$rva) { break }
+            $block=$pe.GetSectionData($rva)
+            $bytes=[byte[]]$block.GetContent(0,[Math]::Min(128,$block.Length))
+            if (0 -notin $bytes) { throw 'Invalid PE import name' }
+            $dll=[Text.Encoding]::ASCII.GetString($bytes).Split([char]0)[0]
+            if ($dll -notmatch '^(ADVAPI32|bcrypt|KERNEL32|ole32|OLEAUT32|USER32|api-ms-win-crt-[a-z0-9-]+)\.dll$') {
+                throw "Unexpected AOT import $dll"
+            }
+            $imports+=$dll
+        }
+        if ('ole32.dll' -notin $imports -or 'user32.dll' -notin $imports -or 'oleaut32.dll' -notin $imports) {
+            throw 'Missing expected Windows imports'
+        }
+    }
     if ($strings -cnotmatch "ProductVersion\x00+$version(?:\+[^\x00]+)?\x00" -or
         ($IsWindows -and [Diagnostics.FileVersionInfo]::GetVersionInfo("$win/unity-dialog.exe").ProductVersion.Split('+')[0] -cne $manifest.version)) {
         throw "Windows unity-dialog ProductVersion must match $($manifest.version). Rebuild it on Windows."

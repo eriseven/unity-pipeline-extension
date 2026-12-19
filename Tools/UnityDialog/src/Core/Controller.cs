@@ -10,17 +10,14 @@ public sealed class Controller(IDialogProvider provider, string stateDirectory,
     private readonly Func<long> clock = milliseconds ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     private readonly Action<int> sleep = delay ?? Thread.Sleep;
 
-    private sealed record Claims(Target Target, long Time, string Fingerprint);
     private static string Hash(byte[] data) => Convert.ToHexString(SHA256.HashData(data));
 
-    public static string Fingerprint(Dialog d) => Hash(JsonSerializer.SerializeToUtf8Bytes(new
-    {
-        d.Identity, d.Owner, d.Title, d.Message, d.Buttons
-    }));
+    public static string Fingerprint(Dialog d) => Hash(JsonSerializer.SerializeToUtf8Bytes(new FingerprintInput(
+        d.Identity, d.Owner, d.Title, d.Message, d.Buttons), TokenJson.Default.FingerprintInput));
 
     public Dialog[] Snapshot(Target target) => provider.Inspect(target).Select(d =>
         d with { DialogId = Convert.ToHexString(JsonSerializer.SerializeToUtf8Bytes(
-            new Claims(target, clock(), Fingerprint(d)))) }).ToArray();
+            new Claims(target, clock(), Fingerprint(d)), TokenJson.Default.Claims)) }).ToArray();
 
     public Dialog Resolve(Target target, string token)
     {
@@ -29,7 +26,7 @@ public sealed class Controller(IDialogProvider provider, string stateDirectory,
         Claims claims;
         try
         {
-            claims = JsonSerializer.Deserialize<Claims>(Convert.FromHexString(token)) ?? throw stale;
+            claims = JsonSerializer.Deserialize(Convert.FromHexString(token), TokenJson.Default.Claims) ?? throw stale;
         }
         catch (Exception ex) when (ex is FormatException or JsonException) { throw stale; }
         if (claims.Target != target || clock() - claims.Time is < 0 or > Lifetime) throw stale;

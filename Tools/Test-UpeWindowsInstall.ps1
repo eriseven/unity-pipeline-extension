@@ -101,6 +101,13 @@ function Invoke-ReplaceChoice($control,$title,$path,$label) {
     if ($LASTEXITCODE -or $check.target.session -ne $target.target.session -or $check.target.pid -ne $editorPid -or
         $check.dialogs.Count -ne 1 -or !$d.topmost -or $d.title -cne $title -or !$d.message.Contains($path) -or
         $button.Count -ne 1 -or !$button[0].enabled) { throw "Unexpected confirmation: $($d.title) $($d.message)" }
+    if ($control -eq 'install' -and $label -eq 'Replace') {
+        # The previous EXE was just run by this fixture. Detect sharing violations before authorizing.
+        if ($path -ne $tool -or (Get-FileHash -LiteralPath $path).Hash -ne $old) { throw 'Unexpected upgrade input' }
+        $probe = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
+        $probe.Dispose()
+        Write-Output "PASS previous executable hash and exclusive read before Replace ($old)"
+    }
     $consent = @()
     if ($button[0].risk -ne 'normal') { $consent += '--allow-data-loss' }
     $answer = & $Exe answer $d.dialogId --project-path $lab --pid $editorPid --button-id $button[0].buttonId @consent --json | ConvertFrom-Json

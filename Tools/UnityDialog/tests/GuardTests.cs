@@ -151,6 +151,35 @@ public class GuardTests : IDisposable
     }
 
     [Fact]
+    public void PrecheckCannotBeVerifiedByManualClosure()
+    {
+        var token = Token();
+        fake.PrecheckFailed = true;
+        var c = new Controller(fake, folder, () => now, _ => { fake.Items = []; now += 250; });
+        var fault = Assert.Throws<Fault>(() => c.Answer(target, token, "b0", null, false));
+        Assert.Equal("PRECHECK_FAILED", fault.Code);
+        Assert.False(fault.Dispatched);
+        Assert.Single(fake.Items);
+        Assert.Equal(0, fake.Calls);
+        fake.PrecheckFailed = false;
+        Assert.Equal("STALE_TARGET", Assert.Throws<Fault>(() => Answer(token)).Code);
+        Assert.Equal(0, fake.Calls);
+    }
+
+    [Fact]
+    public void TokenClockBoundariesAndCorruptInput()
+    {
+        var token = Token();
+        now--;
+        Assert.Throws<Fault>(() => Answer(token));
+        now += 30001;
+        Assert.Equal(token, Controller().Resolve(target, token).DialogId);
+        foreach (string invalid in new[] { "", "GG", "0", "7B", new string('0', 1026) })
+            Assert.Equal("STALE_TARGET", Assert.Throws<Fault>(() => Answer(invalid)).Code);
+        Assert.Equal(0, fake.Calls);
+    }
+
+    [Fact]
     public void LateObservationDoesNotVerifyClosure()
     {
         var token = Token();

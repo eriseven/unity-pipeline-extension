@@ -20,7 +20,12 @@ internal static class Native
     {
         var buffer = new StringBuilder(8192);
         if (ReadMessage(hwnd, 13, buffer.Capacity, buffer, 2, 250, out var length) == 0 ||
-            length >= buffer.Capacity - 1) return "";
+            length >= buffer.Capacity - 1)
+#if UPE_AOT
+            throw new Fault(8, "BACKEND_ERROR");
+#else
+            return "";
+#endif
         return buffer.ToString();
     }
     [DllImport("user32.dll")]

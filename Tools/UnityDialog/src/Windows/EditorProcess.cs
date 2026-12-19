@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO;
+#if !UPE_AOT
 using System.Management;
+#endif
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text.Json;
@@ -46,6 +48,29 @@ public static class EditorProcess
         return null;
     }
 
+    internal sealed record ProcessRow(int Id, int Session, string? Name, string? Path, string? Command);
+
+    private static IEnumerable<ProcessRow> Processes(int? candidatePid)
+    {
+#if UPE_AOT
+        return AutomationClient.Current.Processes(candidatePid ?? 0);
+#else
+        using var query = new ManagementObjectSearcher(
+            "SELECT Name, ProcessId, ExecutablePath, CommandLine, SessionId FROM Win32_Process WHERE " +
+            (candidatePid.HasValue ? $"ProcessId={candidatePid.Value}" : "Name='Unity.exe'"));
+        using var results = query.Get();
+        foreach (ManagementObject row in results)
+        {
+            using (row)
+            {
+                int id = Convert.ToInt32(row["ProcessId"]);
+                yield return new(id, Convert.ToInt32(row["SessionId"]), row["Name"] as string,
+                    row["ExecutablePath"] as string, row["CommandLine"] as string);
+            }
+        }
+#endif
+    }
+
     public static Target Resolve(int? pid, string? path)
     {
         if (pid is <= 0 || pid == null && string.IsNullOrWhiteSpace(path)) throw new Fault(2, "INVALID_ARGUMENT");
@@ -58,46 +83,39 @@ public static class EditorProcess
         using var self = Process.GetCurrentProcess();
         var candidates = new List<Target>();
         using var identity = WindowsIdentity.GetCurrent();
-        using var query = new ManagementObjectSearcher(
-            "SELECT Name, ProcessId, ExecutablePath, CommandLine, SessionId FROM Win32_Process WHERE " +
-            (candidatePid.HasValue ? $"ProcessId={candidatePid.Value}" : "Name='Unity.exe'"));
-        using var results = query.Get();
-        foreach (ManagementObject row in results)
+        foreach (var row in Processes(candidatePid))
         {
-            using (row)
-            {
-                int id = Convert.ToInt32(row["ProcessId"]);
-                bool host = false;
+            int id = row.Id;
+            bool host = false;
 #if DEBUG
-                host = pid.HasValue && project == null && row["Name"] as string == "UpeTestHost.exe";
+            host = pid.HasValue && project == null && row.Name == "UpeTestHost.exe";
 #endif
-                if (!host && !string.Equals(row["Name"] as string, "Unity.exe", StringComparison.OrdinalIgnoreCase)) continue;
-                if (Convert.ToInt32(row["SessionId"]) != self.SessionId) continue;
-                using var process = Process.GetProcessById(id);
-                if (!OpenProcessToken(process.Handle, 8, out var token))
-                    throw new Fault(4, "ACCESS_DENIED");
-                using var handle = token;
-                using var user = new WindowsIdentity(token.DangerousGetHandle());
-                if (!Equals(user.User, identity.User) || row["CommandLine"] is not string command)
-                {
-                    if (pid == id || hint == id) throw new Fault(4, "ACCESS_DENIED");
-                    continue;
-                }
-                var argv = Arguments(command);
-                if (argv.Any(a => a.Equals("-assetImportWorker", StringComparison.OrdinalIgnoreCase) ||
-                    a.Equals("-name", StringComparison.OrdinalIgnoreCase) &&
-                    argv.Any(v => v.StartsWith("AssetImportWorker", StringComparison.OrdinalIgnoreCase)))) continue;
-                int index = Array.FindIndex(argv, a => a.Equals("-projectPath", StringComparison.OrdinalIgnoreCase));
-                if (project != null && (index < 0 || index + 1 >= argv.Length ||
-                    !project.Equals(Normalize(argv[index + 1]), StringComparison.OrdinalIgnoreCase))) continue;
-                string? executable = process.MainModule?.FileName;
-                if (!string.Equals(executable, row["ExecutablePath"] as string, StringComparison.OrdinalIgnoreCase) ||
-                    executable == null) continue;
-                if (!host && (!Path.GetFileName(executable).Equals("Unity.exe", StringComparison.OrdinalIgnoreCase) ||
-                    !File.Exists(Path.Combine(Path.GetDirectoryName(executable)!, "Data/Managed/UnityEngine/UnityEditor.CoreModule.dll"))))
-                    continue;
-                candidates.Add(new Target(id, process.StartTime.ToUniversalTime().Ticks));
+            if (!host && !string.Equals(row.Name, "Unity.exe", StringComparison.OrdinalIgnoreCase)) continue;
+            if (row.Session != self.SessionId) continue;
+            using var process = Process.GetProcessById(id);
+            if (!OpenProcessToken(process.Handle, 8, out var token))
+                throw new Fault(4, "ACCESS_DENIED");
+            using var handle = token;
+            using var user = new WindowsIdentity(token.DangerousGetHandle());
+            if (!Equals(user.User, identity.User) || string.IsNullOrEmpty(row.Command) || string.IsNullOrEmpty(row.Path))
+            {
+                if (pid == id || hint == id) throw new Fault(4, "ACCESS_DENIED");
+                continue;
             }
+            var argv = Arguments(row.Command);
+            if (argv.Any(a => a.Equals("-assetImportWorker", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("-name", StringComparison.OrdinalIgnoreCase) &&
+                argv.Any(v => v.StartsWith("AssetImportWorker", StringComparison.OrdinalIgnoreCase)))) continue;
+            int index = Array.FindIndex(argv, a => a.Equals("-projectPath", StringComparison.OrdinalIgnoreCase));
+            if (project != null && (index < 0 || index + 1 >= argv.Length ||
+                !project.Equals(Normalize(argv[index + 1]), StringComparison.OrdinalIgnoreCase))) continue;
+            string? executable = process.MainModule?.FileName;
+            if (!string.Equals(executable, row.Path, StringComparison.OrdinalIgnoreCase) ||
+                executable == null) continue;
+            if (!host && (!Path.GetFileName(executable).Equals("Unity.exe", StringComparison.OrdinalIgnoreCase) ||
+                !File.Exists(Path.Combine(Path.GetDirectoryName(executable)!, "Data/Managed/UnityEngine/UnityEditor.CoreModule.dll"))))
+                continue;
+            candidates.Add(new Target(id, process.StartTime.ToUniversalTime().Ticks));
         }
         var result = Target.Unique(candidates, pid);
         if (hint.HasValue && hint.Value != result.Pid) throw new Fault(3, "STALE_TARGET");

@@ -4,7 +4,9 @@ using namespace System.IO.Compression
 param(
     [ValidatePattern('^[a-z0-9.-]+$')][string]$BuildName,
     [switch]$PackageOnly,
-    [string]$SigningIdentity
+    [string]$SigningIdentity,
+    [switch]$WindowsAot,
+    [string]$AotBuild
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -13,14 +15,15 @@ $manifest = Get-Content "$package/package.json" -Raw | ConvertFrom-Json
 if ($manifest.name -cne (Split-Path $package -Leaf) -or $manifest.version -notmatch '^\d+\.\d+\.\d+(-[0-9a-z.-]+)?$') {
     throw 'Check package folder, name and version.'
 }
+if ($AotBuild -and (!$WindowsAot -or $PackageOnly)) { throw 'AotBuild requires -WindowsAot and a full build' }
 if ($PackageOnly -and $SigningIdentity) { throw 'PackageOnly does not sign tools.' }
 $rid = if ($IsMacOS) { 'osx-arm64' } else { 'win-x64' }
 if (!$BuildName) { $BuildName = if ($PackageOnly) { $manifest.version } else { $rid } }
 if ($BuildName -in '.','..') { throw 'Invalid build name' }
 $outDir = "$root/dist/$BuildName"
 if (Test-Path $outDir) { throw 'Choose a fresh build name to avoid stale files.' }
-if (!$PackageOnly) { & "$PSScriptRoot/Update-UpeDialog.ps1" -SigningIdentity $SigningIdentity }
-& "$PSScriptRoot/Test-UpePackage.ps1" -Package $package
+if (!$PackageOnly) { & "$PSScriptRoot/Update-UpeDialog.ps1" -SigningIdentity $SigningIdentity -WindowsAot:$WindowsAot -AotBuild $AotBuild }
+& "$PSScriptRoot/Test-UpePackage.ps1" -Package $package -WindowsAot:$WindowsAot
 New-Item -ItemType Directory -Path $outDir | Out-Null
 $npm = if ($IsWindows) { 'npm.cmd' } else { 'npm' }
 $packed = & $npm pack $package --ignore-scripts --pack-destination $outDir --json | ConvertFrom-Json
@@ -43,7 +46,7 @@ if ($IsWindows) {
     } finally { $reader.Dispose() }
     [IO.File]::Move("$archive.tmp", $archive, $true)
 }
-& "$PSScriptRoot/Test-UpePackage.ps1" -Package $package -Archive $archive
+& "$PSScriptRoot/Test-UpePackage.ps1" -Package $package -WindowsAot:$WindowsAot -Archive $archive
 if (!$PackageOnly) {
     New-Item -ItemType Directory -Path "$outDir/unity-dialog" | Out-Null
     Copy-Item "$package/Tools~/$rid/*" -Destination "$outDir/unity-dialog"
@@ -54,6 +57,9 @@ if (!$PackageOnly) {
     } else {
         Compress-Archive -Path "$outDir/unity-dialog" -DestinationPath "$outDir/unity-dialog-$rid.zip"
     }
+}
+if (!$PackageOnly -and $IsWindows) {
+    & "$PSScriptRoot/Test-UpePackage.ps1" -Package $package -WindowsAot:$WindowsAot -WindowsZip "$outDir/unity-dialog-$rid.zip"
 }
 $checksums = foreach ($file in Get-ChildItem "$outDir/*" -Include *.tgz,*.zip,*.tar.gz -File) {
     "$((Get-FileHash $file.FullName -Algorithm SHA256).Hash)  $($file.Name)"

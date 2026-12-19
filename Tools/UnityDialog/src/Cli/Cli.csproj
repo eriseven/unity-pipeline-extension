@@ -9,8 +9,21 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Core/Core.csproj" />
-    <ProjectReference Include="../Windows/Windows.csproj" Condition="'$(DialogPlatform)' == 'Windows'" />
+    <ProjectReference Include="../Windows/Windows.csproj" Condition="'$(DialogPlatform)' == 'Windows' and '$(UpeStage)' != 'Cli'" />
     <ProjectReference Include="../MacOS/MacOS.csproj" Condition="'$(DialogPlatform)' == 'MacOS'" />
     <PackageReference Include="System.CommandLine" Version="2.0.0" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(UpeWindowsAot)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64'">
+    <PublishAot>true</PublishAot>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <DefineConstants>$(DefineConstants);UPE_AOT</DefineConstants>
+    <DefineConstants Condition="'$(UpeStage)' == 'Cli'">$(DefineConstants);UPE_CLI_ONLY</DefineConstants>
+    <DefineConstants Condition="'$(UpeStage)' != 'Full'">$(DefineConstants);UPE_READ_ONLY</DefineConstants>
+    <Product>Unity Dialog Native AOT $(UpeStage) $(Configuration)</Product>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UpeWindowsAot)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64' and '$(UpeStage)' != 'Cli'">
+    <DirectPInvoke Include="UpeWinNative" />
+    <NativeLibrary Include="$(UpeWinNativeLib)" />
+    <SdkNativeLibrary Include="wbemuuid.lib" />
   </ItemGroup>
 </Project>

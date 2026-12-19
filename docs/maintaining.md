@@ -153,6 +153,60 @@ Set `$previousWindowsBuild` to a trusted, different local release saved before t
 
 If interrupted, inspect the current dialog and test run ID before cleanup. Once the action has finished, call `unity command upe.probe cleanup --run-id <run-id> --project-path <lab>` for that run.
 
+## Optional Windows Native AOT build
+
+The Windows default still uses the managed provider. To build the experimental backend separately, use x64 PowerShell 7.3+, .NET 10 SDK with NuGet restore, Visual Studio C++ x64 tools and the Windows SDK. Use an unused directory for every invocation. See the [Windows results](windows-native-aot-results.md) for exact tool versions and limits.
+
+```powershell
+$run = Join-Path $PWD "artifacts/windows-aot/$([guid]::NewGuid().ToString('N'))"
+dotnet build Tools/UnityDialog/UnityDialog.slnx -m:1
+dotnet test Tools/UnityDialog/tests/Tests.csproj --no-build
+./Tools/Test-UpeContracts.ps1
+./Tools/Test-UpePackage.ps1
+./Tools/Build-UpeWindowsAot.ps1 -Output "$run/debug" -Configuration Debug
+./Tools/Build-UpeWindowsAot.ps1 -Output "$run/release"
+$debugExe = "$run/debug/publish/unity-dialog.exe"
+$exe = "$run/release/publish/unity-dialog.exe"
+& $exe doctor --json
+```
+
+The script invokes MSVC and links UpeWinNative.lib directly into the worker executable. The same binary supervises its own worker. Only the EXE is needed at runtime. Keep symbols, compiler maps, imports and build.json alongside the evidence. For a size comparison, use `-Optimization Default` and `-Optimization Size` in separate directories. `-Stage Minimal`, `Cli` and `ReadOnly` are measurements. Only `Full` includes dispatch. The PE product name identifies the stage and configuration.
+
+Before changing the protocol, save a trusted Debug directory built from the baseline, including its dependencies. Set `$legacyDebug` to its unity-dialog.exe. Use the same interactive session for the following tests. Debug accepts the disposable host only by explicit PID. Release must reject it. The fault tests intentionally stall a worker, test receipt reuse across versions and check the host's own call log. Let the hosts expire before rebuilding them.
+
+```powershell
+./Tools/Test-UpeWindowsRead.ps1 -DebugExe $debugExe -LegacyDebug $legacyDebug
+./Tools/Test-UpeHost.ps1 -DebugExe $debugExe -ReleaseExe $exe -LegacyDebug $legacyDebug
+./Tools/Measure-UpeWindows.ps1 -Project $lab -Baseline $previousWindowsBuild -Candidate $exe -Output "$run/bench"
+```
+
+Use an idle marked lab for measurement. The first invocation of each pair is separate from the 100 warm doctor and 30 warm list calls per version. CSV timings include both processes and output transport. Memory is the observed peak of the supervising process only. For both Editor versions create fresh labs with `-Archive` to avoid an older Editor rewriting metadata in a linked working package. Restore the original scene and auto-tick after each run. Never retry a lost answer.
+
+### Assemble an AOT candidate
+
+A full publish writes the package payload. Run it in a fresh source copy and keep the checked-in Windows and Mac tools unchanged in the development tree. The commands below include tracked files and non-ignored additions to the build scripts. Use the build directory whose EXE you tested. Keep its assets, link response file and NuGet cache for license collection. For an independent Windows build, omitting `-AotBuild` with `-WindowsAot` builds a new Full Release. Validate those new bytes separately.
+
+```powershell
+$src = (New-Item -ItemType Directory "$run/source").FullName
+$pkg = 'Packages/com.eriseven.unity-pipeline-extension'
+$files = git -c core.quotepath=false ls-files --cached --others --exclude-standard -- Tools $pkg contracts
+if ($LASTEXITCODE) { throw 'File inventory failed' }
+foreach ($file in $files) {
+    $null = [IO.Directory]::CreateDirectory((Split-Path "$src/$file"))
+    [IO.File]::Copy("$PWD/$file","$src/$file")
+}
+& "$src/Tools/Publish-Upe.ps1" -WindowsAot -AotBuild "$run/release" -BuildName aot
+$out = "$src/dist/aot"
+$archive = (Get-Item "$out/*.tgz").FullName
+$zip = "$out/unity-dialog-win-x64.zip"
+& "$src/Tools/Test-UpePackage.ps1" -WindowsAot -Archive $archive -WindowsZip $zip
+./Tools/Test-UpeAotPackage.ps1 -Package "$src/$pkg" -Output "$run/negative"
+Expand-Archive -LiteralPath $zip -DestinationPath "$run/zip"
+$exe = "$run/zip/unity-dialog/unity-dialog.exe"
+```
+
+For a package-only rebuild of the staged AOT payload, pass both `-PackageOnly` and `-WindowsAot`. Offline checks on Mac also require `-WindowsAot` for this candidate. Repeat the two Editor tests, standalone and redirected installation workflows above with the same archive. Compare the installed hashes and Player contents. Never publish a different payload under the existing release version.
+
 ## Unity references
 
 - [Package layout](https://docs.unity3d.com/6000.0/Documentation/Manual/cus-layout.html)
