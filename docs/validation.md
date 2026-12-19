@@ -1,8 +1,102 @@
 # UPE 开发验证记录
 
+## M5 · 2026-12-19 Apple Silicon · 0.4.0-preview.1
+
+**双平台 M5 通过。** Windows x64 的两组实测见下节。Apple Silicon 使用同一份原始 tgz 完成本节验收。结论仅适用于下列哈希对应的默认开源预览候选。未改源码、包内文件或版本，未重新打包、提交、推送、打标签或发布。
+
+### 交接与实机环境
+
+- 主工作树检查时干净。`git fetch origin main` 后，main、origin/main 与本轮独立工作树 `../upe-m5-f4f05a66` 的 HEAD 均为 `6d407625b49bb3bb57c9cc227e275e77a9c06ca9`。按该提交的[交接任务书](macos-m5-handoff.md)执行。
+- macOS 26.7.3，原生 arm64，PowerShell 7.6.11，.NET SDK 10.0.107，Apple clang 21.0.0，Unity CLI 1.4.0。交互式启动 Unity 6000.6.9f1 arm64，官方 registry Pipeline 1.1.0，Test Framework 1.8.0。新工程 `Library/UpeLabMacM5` 有专用标记，UPM 为 `local-tarball`，来源 `file:upe.tgz`。
+- `Test-UpeM5Handoff.ps1 -MacArchive` 通过。保留 Downloads 中的原始 ZIP。逐文件比对 76 个文件、36 个唯一 GUID、Windows ZIP 4/4、PE 产品版本和 SHA256SUMS。下节 Windows 表中的 tgz、ZIP、SHA256SUMS 及两端工具哈希均吻合。启动前和退出后均确认工程副本与交接 tgz 字节相同。
+
+| Mac 核对对象 | SHA-256 |
+|---|---|
+| `~/Downloads/upe-m5-f4f05a66.zip` | `494DEE6AD2F49BC7B618ABB8AEBAE83FEAD180B0AE2CF90CE4B0CBE4452FF022` |
+| `dist/windows-m5/com.eriseven.unity-pipeline-extension-0.4.0-preview.1.tgz` 和工程 `Packages/upe.tgz` | `F4F05A66BA9AA7D4C2ACCEA485BFD375817DB0FEEE4DEB6D904A2B178118B7A8` |
+| 原仓库 `dist/mac-preview-r4/unity-dialog-osx-arm64.tar.gz`，仅供独立包比对 | `C9529A387C8732DC9C61514BDDA38AE6AE72C3A7B44A6B2079013626A5BF73BE` |
+| Mac 工具，源码检出、独立包、原始 tgz 及升级后 | `6A4F513B268C1CFE4ECBF99ED441AFFC8570027F820DF4B7DA265777E1001770` |
+| 原仓库 `artifacts/upgrade-from/unity-dialog`，可信 0.3.0 夹具 | `94FDEF696BBEA4556AA7EE28522284616994A12E6DBE085FE12CBE59CCCB0291` |
+
+**签名与权限。** 独立包内工具、许可、第三方声明和校验文件与包内对应文件一致。检出和归档内工具为 0755，升级安装后为 0700。arm64 Ad Hoc 临时签名，`codesign --verify --strict` 通过，旧工具也通过验签。Gatekeeper 已启用，`spctl --assess --type execute` 返回 3 / rejected。候选无 Developer ID、未经 Apple 公证。传输 ZIP、tgz、提取及安装工具均未见 `com.apple.quarantine`，本机实际启动未被拦截。未实测带下载隔离属性的首次打开。未移除隔离、改系统策略、代授辅助功能或改全局 PATH。仅含系统路径且 DOTNET_ROOT 指向不存在目录时也能启动，本机已安装 SDK。
+
+### 实机结果与故障检查
+
+| 项目 | 断言与结果 |
+|---|---|
+| 基础 | 契约 9/9，Release 构建 0 警告、0 错误，Core 11/11、Mac 11/11。原始 tgz 的工具 doctor 为 ok、0.4.0-preview.1、Arm64、macos-ax、interactive=true、granted，连续 100/100 |
+| 宿主 | 只读及交互两轮均通过。真实 Release 拒绝存活的测试宿主，3 / NOT_FOUND，未分发。同源 Debug 验证独立退出、CF 清理与 AX 枚举各 100/100、自有引用归零、空闲超时、独立窗口与 Sheet。D05–D07 覆盖跨 PID、旧令牌、重复请求、跟进框和后台操作。慢宿主有界返回 UNKNOWN_OUTCOME，日志仅 ready → cancel → resumed，未重放未知应答 |
+| Unity | PID 83165，原生会话 `1797666220720401`，按项目和 PID 核对，冲突描述被拒绝。实际 EditMode 20 个不同全名，20/20 Passed。DialogInstaller 7、Element 4、Extended 5、Fixture 1、Gui 2、Window 1。包含 `MissingOrInvalidChecksumAndMissingSourcePreserveInstallation` 和中英文两项安全说明测试 |
+| Editor / Extended | 同名窗口目标 1、对照 0，隐藏、禁用、歧义、错误 ID 和失效引用拒绝。密码脱敏、混合控件、切换、选择、滚动、虚拟列表第 90 行通过。IMGUI zoom 1 和 2，pixelScale 2，旧帧拒绝 |
+| 安装界面 | 菜单真实打开 Unity Dialog。760 × 780 下切换英文和中文，两种语言的 SHA-256、首次打开提示和辅助功能说明均可见，控件无重叠。未在真实用户路径点击安装 |
+| 隔离安装 | 调用工程内实际安装器，目标为含空格与单引号的临时 `User's Home`。先装 0.3.0 和技能，再升级至 preview.1。两次均验签、比对哈希、验证 zsh 命令和 granted。安装工具、SKILL.md 与包内一致。仅用临时 HOME 和系统 PATH 即可定位并运行，按项目 list 空闲。完成下列交互后卸载，两文件均不存在 |
+| Greeting Window | 用 Package Manager 的 Sample.FindByPackage 与 Import 导入，编译完成，菜单打开唯一示例窗口。按离线手册写 Ada，单次点击返回 dispatched，独立读取标签为 `Hello, Ada!`，关闭 verified |
+
+两轮均先核对目标、runId 和 inspect 结果，按分支授权一次。10 个不同 runId，每次目标提交 1、对照 0，原场景均恢复。下表中两列分别使用 Windows 原始 tgz 中的 Mac 工具及隔离升级后的文件。
+
+| 原生交互 | tgz 提取版 | 安装版 | 业务回读 |
+|---|---|---|---|
+| Question | 通过 | 通过 | 取消返回 false |
+| Cancel | 通过 | 通过 | 返回 false，场景仍脏，内存 Memory、磁盘 Disk |
+| Save | 通过 | 通过 | 返回 true，场景干净，内存和磁盘均为 Memory |
+| Ignore | 通过 | 通过 | 场景仍脏，内存 Memory、磁盘 External |
+| Reload | 通过 | 通过 | 场景干净，内存和磁盘均为 External |
+| D04 | 344 ms | 342 ms | 5 / UNSUPPORTED，仅读取，无写入，模态自行关闭 |
+| D08 | 加载次数 1 → 2 | 加载次数 2 → 3 | 重载中 3 / STALE_TARGET，dispatched=false、count=0，同一进程与会话恢复 ready，后续命令成功 |
+
+### Mac 执行命令与恢复
+
+以下汇总实测命令。工作目录为独立工作树，`UPE_MAC_BASE` 指向原仓库。交互式 open 在独立终端等待退出，测试在另一终端执行。每阶段核对结果后继续。
+
+```powershell
+$r4 = "$env:UPE_MAC_BASE/dist/mac-preview-r4/unity-dialog-osx-arm64.tar.gz"
+$old = "$env:UPE_MAC_BASE/artifacts/upgrade-from/unity-dialog"
+$candidate = ./Tools/Test-UpeM5Handoff.ps1 -MacArchive $r4 | Where-Object MacTool
+$archive = $candidate.Archive
+$exe = $candidate.MacTool
+./Tools/Test-UpeContracts.ps1
+dotnet build Tools/UnityDialog/UnityDialog.MacOS.slnx -c Release -m:1 -p:UseSharedCompilation=false
+dotnet test Tools/UnityDialog/UnityDialog.MacOS.slnx -c Release --no-build -m:1
+& $exe doctor --json
+./Tools/Test-UpeMacDoctor.ps1 -Exe $exe -Count 100
+./Tools/Test-UpeMacHost.ps1 -ReleaseExe $exe -ReadOnly
+./Tools/Test-UpeMacHost.ps1 -ReleaseExe $exe
+$lab = ./Tools/New-UpeLab.ps1 -Name UpeLabMacM5 -Archive $archive
+Get-FileHash $archive,"$lab/Packages/upe.tgz"
+unity --non-interactive open $lab --editor-version 6000.6.9f1 --architecture arm64 --args "-logFile $lab/editor.log" --wait
+unity status --project-path $lab --until-ready --timeout 600
+$cmd = @('--json','command','--project-path',$lab,'--caller','plugin','--skill','unity-pipeline')
+unity @cmd editor status
+unity @cmd scene list_open
+unity @cmd console status
+& $exe list --project-path $lab --json
+unity @cmd editor set_auto_tick --enabled true
+unity @cmd test run -- --mode editor --filter-type assembly --filter Upe.Tests
+./Tools/Test-UpeEditor.ps1 -Project $lab
+./Tools/Test-UpeExtended.ps1 -Project $lab
+# script eval 打开 Unity Dialog，检查布局、切换语言、关闭
+unity @cmd scene open --path Assets/Scenes/SampleScene.unity
+./Tools/Test-UpeDialogs.ps1 -Project $lab -Exe $exe
+./Tools/Test-UpeBlocking.ps1 -Project $lab -Exe $exe
+./Tools/Test-UpeMacInstall.ps1 -Project $lab -PreviousTool $old -TestInteraction
+# script eval 导入并打开示例，执行离线手册命令，再清理示例和恢复默认场景
+unity @cmd editor set_auto_tick --enabled false
+unity @cmd editor status
+unity @cmd scene list_open
+unity @cmd console status
+unity @cmd upe.window list
+$editorPid = (& $exe list --project-path $lab --json | ConvertFrom-Json).target.pid
+& $exe list --pid $editorPid --project-path $lab --json
+unity close $lab --if-saved --json
+```
+
+- 实测 SampleScene 初始及恢复后 SHA-256 为 `07FCE8B04804DDCCB3026DB5B43D8DC41BA138E49D50D36A5C24877081EACDCA`。临时场景、导入示例及其元数据已清理。恢复启动时未命名、两个根对象的干净场景，Play Mode 停止，auto-tick 为 false → true → false，自动刷新保持启用。控制台游标 0 → 6，最终 groundTruth 编译正常、0 错误、0 警告，无 UPE 窗口或原生弹窗。
+- `unity close` 返回 graceful，unsaved 为空，等待进程退出码 0。工程锁、目标 PID、UpeTestHost、unity-dialog 均已退出或清除。退出日志在 Mono 清理后出现 debugger-agent 和 usbmuxd 监听提示，与前四份本机 Unity 日志一致，未出现 UPE 异常或退出失败。真实用户的工具与技能文件前后均不存在。
+- 本机保留标记工程和忽略目录内的 `artifacts/m5-editmode.jsonl`、`m5-dialogs.log`、`m5-blocking.log`、`m5-install.log`、`m5-greeting.ps1`、宿主记录及工程 `editor.log`。本轮仅更新两份仓库验收文档，无程序修复或返回 Windows 复验项。未验证新 Agent 会话自动选择技能，未覆盖 Intel Mac 或 M6。
+
 ## M5 · 2026-12-19 Windows x64 · 0.4.0-preview.1
 
-**Windows 候选通过。双平台 M5 尚未通过。** 本轮使用 `2bfc6752d2de0086ab6cf1ff39f906c1b42040fa` 上的工作区，开始时 Git 干净。未提交、推送、打标签或发布。环境为 Windows x64 10.0.26300、PowerShell 7.6.11、.NET SDK 10.0.405、运行时包 10.0.16、npm 10.9.2、bsdtar 3.8.9、Unity CLI 1.4.0。两台编辑器实例均运行在交互式桌面，未使用批处理代替交互。
+**Windows 候选通过。** 以下为 Windows 端当时的独立记录。 本轮使用 `2bfc6752d2de0086ab6cf1ff39f906c1b42040fa` 上的工作区，开始时 Git 干净。未提交、推送、打标签或发布。环境为 Windows x64 10.0.26300、PowerShell 7.6.11、.NET SDK 10.0.405、运行时包 10.0.16、npm 10.9.2、bsdtar 3.8.9、Unity CLI 1.4.0。两台编辑器实例均运行在交互式桌面，未使用批处理代替交互。
 
 ### 本轮产物
 
@@ -101,11 +195,11 @@ unity --json command editor quit --project-path $lab
 
 CLI 参考了本地 `projects-templates.md`、`editors-install.md`、`diagnostics-maintenance.md`、`common-workflows.md`、`build-run-test.md`。Pipeline 1.1.0 参考了 `connectivity.md` 和 commands 下的 `scripts.md`、`build-and-compilation.md`、`editor-lifecycle-and-observability.md`、`scenes.md`、`runtime.md`。
 
-**未执行**　未在 Mac 上验证本轮组合包的安装、签名、执行权限和 AX 行为，也未在 Windows 上生成 Mac 独立包。历史 M0–M4 仅供对照。参见[后续复验与正式版条件](windows-release-acceptance.md)。
+**平台分工**　Windows 端未生成 Mac 独立包。组合包在 Mac 上的安装、签名、执行权限和 AX 实测见本文首节。参见[组合包结论与正式版条件](windows-release-acceptance.md)。
 
 ## 阶段 D · macOS arm64
 
-按[开发计划](macos-arm64-plan.md)执行。M0–M4 已通过，Apple Silicon 本机开发完成。下表记录历史候选 `dist/mac-preview-r4`。默认开源渠道采用 Ad Hoc 临时签名，未经 Apple 公证。[M5](windows-release-acceptance.md) 的 Windows 回归已通过，最终组合包待 Apple Silicon 复验。M6 和 Intel Mac 均不计入本表。
+按[开发计划](macos-arm64-plan.md)执行。M0–M4 已通过，Apple Silicon 本机开发完成。下表记录历史候选 `dist/mac-preview-r4`。默认开源渠道采用 Ad Hoc 临时签名，未经 Apple 公证。[M5](windows-release-acceptance.md) 的最终组合包已在 Windows x64 和 Apple Silicon 通过，结果见本文前两节。M6 和 Intel Mac 均不计入本表。
 
 | 任务 | 状态 | 需要留存的证据 |
 |---|---|---|
@@ -128,7 +222,7 @@ CLI 参考了本地 `projects-templates.md`、`editors-install.md`、`diagnostic
 - `Tools/Publish-Upe.ps1 -BuildName mac-preview-r4` 默认构建，76 个文件、36 个 GUID，两平台工具校验通过。`codesign` 报告 arm64、adhoc，严格校验通过。归档通过 `shasum -a 256 -c SHA256SUMS`。原生工具与 r3 逐字节一致，本次沿用其 D01–D08 证据。对相同工具的 `spctl --assess --type execute` 评估结果为 rejected。没有模拟下载隔离属性、操作系统安全例外或修改用户授权。
 - `Tools/New-UpeLab.ps1 -Name UpeLabMac6 -Archive <r4.tgz>` 后，在真实 Unity 中通过菜单打开 Unity Dialog。实测 520 × 500 和 760 × 780，两种尺寸下均能切换中英文，提示和两组操作按钮均未重叠或超出窗口。区分首次启动拦截、校验或损坏警告和辅助功能权限。
 - 交互式 Upe.Tests 19/19，新增中英文提示各一项。`Tools/Test-UpeEditor.ps1`、`Tools/Test-UpeExtended.ps1` 和 `Tools/Test-UpeMacInstall.ps1 -Project <lab> -PreviousTool artifacts/upgrade-from/unity-dialog` 通过。验证临时目录安装升级、技能定位、授权后空闲查询、卸载。控制台零错误零警告，恢复 auto-tick 并正常退出。
-- 下一步在 Windows x64 上按[维护指南](maintaining.md)执行原生构建、宿主、安装器与交互式回归。包内 Windows 工具仍是 0.3.0，更新后须复验最终双平台归档。若改用要求 Developer ID 的渠道，按渠道完成签名、公证和复验。
+- r4 当时的后续计划是在 Windows x64 上按[维护指南](maintaining.md)执行原生构建、宿主、安装器与交互式回归。包内 Windows 工具仍是 0.3.0，更新后须复验最终双平台归档。若改用要求 Developer ID 的渠道，按渠道完成签名、公证和复验。
 
 ### 2026-12-19 · 0.4.0-preview.1 历史候选 r3
 
